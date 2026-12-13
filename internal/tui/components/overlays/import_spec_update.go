@@ -106,7 +106,11 @@ func (m *ImportSpecModel) Update(msg tea.Msg) (types.Component, tea.Cmd) {
 
 			// Read file
 			// #nosec G304 -- path is selected by developer from local spec file list
-			file, err := os.Open(filepath.Clean(path))
+			cleanSpec := filepath.Clean(path)
+			if resolved, rErr := filepath.EvalSymlinks(cleanSpec); rErr == nil {
+				cleanSpec = resolved
+			}
+			file, err := os.Open(cleanSpec)
 			if err != nil {
 				m.ErrorMsg = "Failed to open file: " + err.Error()
 				return m, nil
