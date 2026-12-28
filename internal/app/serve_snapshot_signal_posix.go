@@ -29,7 +29,7 @@ func startSnapshotSignalListener(stopCh <-chan struct{}, store *storage.MemorySt
 				return
 			case <-sigCh:
 				if path, err := DumpSnapshot(store, ""); err == nil {
-					fmt.Fprintf(os.Stderr, "📸 [SIGUSR1] Snapshot exported to %s\n", path)
+					_, _ = fmt.Fprintf(os.Stderr, "📸 [SIGUSR1] Snapshot exported to %s\n", path)
 				}
 			}
 		}
@@ -50,9 +50,9 @@ func startReloadSignalListener(server *HeadlessServer, stopCh <-chan struct{}) {
 			case <-stopCh:
 				return
 			case <-sigCh:
-				fmt.Fprintf(os.Stderr, "🔄 [SIGHUP] Reloading OpenAPI specification...\n")
+				_, _ = fmt.Fprintf(os.Stderr, "🔄 [SIGHUP] Reloading OpenAPI specification...\n")
 				if err := server.Reload(context.Background()); err != nil {
-					fmt.Fprintf(os.Stderr, "❌ [SIGHUP] Reload failed: %v\n", err)
+					_, _ = fmt.Fprintf(os.Stderr, "❌ [SIGHUP] Reload failed: %v\n", err)
 				}
 			}
 		}

@@ -36,7 +36,7 @@ func (e *RuntimeEngine) HandleRouteNotFound(w http.ResponseWriter, r *http.Reque
 		suggestion = "No similar routes found"
 	}
 
-	fmt.Fprintf(os.Stderr, "⚠️  [404 Not Found] %s %s -> Suggested matching route: %s %v\n", reqMethod, reqPath, bestPath, availableMethods)
+	_, _ = fmt.Fprintf(os.Stderr, "⚠️  [404 Not Found] %s %s -> Suggested matching route: %s %v\n", reqMethod, reqPath, bestPath, availableMethods)
 
 	resp := map[string]any{
 		"success": false,

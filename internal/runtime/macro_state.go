@@ -1,11 +1,10 @@
 package runtime
 
 import (
+	mrand "math/rand"
 	"regexp"
 	"sync"
 	"sync/atomic"
-
-	mrand "math/rand"
 )
 
 // MacroState holds per-engine macro-evaluation state (Batch 4): the seeded

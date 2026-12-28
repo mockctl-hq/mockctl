@@ -22,7 +22,6 @@ func ProcessBlockMacros(s string, reqData map[string]any) string {
 
 // ProcessBlockMacrosWithState expands {{#repeat N}} and {{#each <ref>}} block template macros (RFC 6.282) on an explicit macro state (Batch 4).
 func ProcessBlockMacrosWithState(state *MacroState, s string, reqData map[string]any) string {
-	state = stateOrDefault(state)
 	if !strings.Contains(s, "{{#repeat") && !strings.Contains(s, "{{#each") {
 		return s
 	}

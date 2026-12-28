@@ -92,7 +92,7 @@ func buildFuzzy404Response(w http.ResponseWriter, r *http.Request, endpoints []p
 
 	suggestion, methods := FindClosestRoute(reqPath, endpoints)
 	if suggestion != "" {
-		fmt.Fprintf(os.Stderr, "⚠️  [404 Not Found] %s %s -> Suggested matching route: %s %v\n",
+		_, _ = fmt.Fprintf(os.Stderr, "⚠️  [404 Not Found] %s %s -> Suggested matching route: %s %v\n",
 			shared.SanitizeANSI(reqMethod), shared.SanitizeANSI(reqPath), shared.SanitizeANSI(suggestion), methods)
 	}
 

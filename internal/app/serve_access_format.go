@@ -121,21 +121,21 @@ func emitStructuredAccessLogWithHeaders(clock shared.Clock, logFmt string, verbo
 		if isDep {
 			depBadge = " " + ansiYellow("⚠️ [Deprecated]")
 		}
-		fmt.Fprintf(accessLogOut(), "\r\n🔍 [VERBOSE ACCESS] %s %s -> %d (%dms)%s%s\r\n", shared.SanitizeANSI(r.Method), shared.SanitizeANSI(r.URL.Path), status, durationMs, meta, depBadge)
+		_, _ = fmt.Fprintf(accessLogOut(), "\r\n🔍 [VERBOSE ACCESS] %s %s -> %d (%dms)%s%s\r\n", shared.SanitizeANSI(r.Method), shared.SanitizeANSI(r.URL.Path), status, durationMs, meta, depBadge)
 		if len(r.Header) > 0 {
 			_, _ = io.WriteString(accessLogOut(), "   Headers:\r\n")
 			for k, v := range maskHeaderValues(r.Header, true) {
-				fmt.Fprintf(accessLogOut(), "     %s: %s\r\n", shared.SanitizeANSI(k), strings.Join(v, ", "))
+				_, _ = fmt.Fprintf(accessLogOut(), "     %s: %s\r\n", shared.SanitizeANSI(k), strings.Join(v, ", "))
 			}
 		}
 		if len(r.URL.Query()) > 0 {
-			fmt.Fprintf(accessLogOut(), "   Query: %s\r\n", shared.SanitizeANSI(shared.MaskSensitiveQuery(r.URL.RawQuery)))
+			_, _ = fmt.Fprintf(accessLogOut(), "   Query: %s\r\n", shared.SanitizeANSI(shared.MaskSensitiveQuery(r.URL.RawQuery)))
 		}
 		if bodyPreview != "" {
-			fmt.Fprintf(accessLogOut(), "   Body (<=2KB): %s\r\n", shared.SanitizeANSI(bodyPreview))
+			_, _ = fmt.Fprintf(accessLogOut(), "   Body (<=2KB): %s\r\n", shared.SanitizeANSI(bodyPreview))
 		}
 		if respBodyPreview != "" {
-			fmt.Fprintf(accessLogOut(), "   Response Body (<=2KB): %s\r\n", shared.SanitizeANSI(respBodyPreview))
+			_, _ = fmt.Fprintf(accessLogOut(), "   Response Body (<=2KB): %s\r\n", shared.SanitizeANSI(respBodyPreview))
 		}
 	}
 }

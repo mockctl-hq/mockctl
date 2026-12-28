@@ -103,7 +103,7 @@ func (w *SpecWatcher) hasFileChanged(path string) bool {
 	if err != nil {
 		if !w.warnedMissing[path] {
 			w.warnedMissing[path] = true
-			fmt.Fprintf(os.Stderr, "⚠️  [Watcher Warning] file temporarily unavailable: %s (%v)\n", path, err)
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  [Watcher Warning] file temporarily unavailable: %s (%v)\n", path, err)
 		}
 		return false
 	}

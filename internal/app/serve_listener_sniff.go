@@ -53,7 +53,7 @@ func (c *tlsSniffingConn) Read(b []byte) (int, error) {
 		if !c.checked {
 			c.checked = true
 			if b[0] == 0x16 {
-				fmt.Fprintf(os.Stderr, "⚠️  [HTTPS on Plaintext Port] Client connected using HTTPS to plaintext port %d.\n    Please update your request URL to: http://127.0.0.1:%d\n", c.port, c.port)
+				_, _ = fmt.Fprintf(os.Stderr, "⚠️  [HTTPS on Plaintext Port] Client connected using HTTPS to plaintext port %d.\n    Please update your request URL to: http://127.0.0.1:%d\n", c.port, c.port)
 			}
 		}
 		if !c.hasConflictingSmugglingHeaders || !c.hasIllegalControlChars {

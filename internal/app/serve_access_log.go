@@ -63,7 +63,7 @@ func (s *HeadlessServer) DumpStateToStdout() (string, error) {
 	}
 
 	timestamp := s.now().Format("15:04:05")
-	fmt.Fprintf(accessLogOut(), "\r\n📸 [%s] In-memory state snapshot dumped to '%s' (%d collections, %d records)\r\n",
+	_, _ = fmt.Fprintf(accessLogOut(), "\r\n📸 [%s] In-memory state snapshot dumped to '%s' (%d collections, %d records)\r\n",
 		timestamp, targetFile, colCount, recCount)
 
 	return targetFile, nil
@@ -109,7 +109,7 @@ func accessLogMiddleware(s *HeadlessServer) func(http.Handler) http.Handler {
 					depBadge = " " + ansiYellow("⚠️ [Deprecated]")
 				}
 				statusText := http.StatusText(rec.status)
-				fmt.Fprintf(accessLogOut(), "[%s] %-6s %-30s %-3d %-14s (%dms)%s%s\n",
+				_, _ = fmt.Fprintf(accessLogOut(), "[%s] %-6s %-30s %-3d %-14s (%dms)%s%s\n",
 					s.now().Format("15:04:05"),
 					shared.SanitizeANSI(r.Method),
 					shared.SanitizeANSI(r.URL.Path),

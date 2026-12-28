@@ -21,7 +21,7 @@ func InspectDeprecatedParameters(w http.ResponseWriter, r *http.Request, ep gene
 			seen[p] = true
 			usedProps = append(usedProps, p)
 			w.Header().Set("Deprecation", "@true")
-			fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Query parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(p), shared.SanitizeANSI(r.URL.Path))
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Query parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(p), shared.SanitizeANSI(r.URL.Path))
 		}
 	}
 
@@ -32,7 +32,7 @@ func InspectDeprecatedParameters(w http.ResponseWriter, r *http.Request, ep gene
 				seen[pp] = true
 				usedProps = append(usedProps, pp)
 				w.Header().Set("Deprecation", "@true")
-				fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Path parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(pp), shared.SanitizeANSI(r.URL.Path))
+				_, _ = fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Path parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(pp), shared.SanitizeANSI(r.URL.Path))
 			}
 		}
 	}
@@ -40,7 +40,7 @@ func InspectDeprecatedParameters(w http.ResponseWriter, r *http.Request, ep gene
 	for _, h := range ep.DeprecatedHeaders {
 		if r.Header.Get(h) != "" {
 			w.Header().Set("Deprecation", "@true")
-			fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED HEADER] Request header '%s' on %s is deprecated\n", shared.SanitizeANSI(h), shared.SanitizeANSI(r.URL.Path))
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED HEADER] Request header '%s' on %s is deprecated\n", shared.SanitizeANSI(h), shared.SanitizeANSI(r.URL.Path))
 		}
 	}
 

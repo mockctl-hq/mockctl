@@ -14,6 +14,12 @@ linters:
     - unused
     - revive
   settings:
+    revive:
+      rules:
+        # No package doc comments anywhere in this codebase by convention;
+        # exported-identifier GoDoc (PKS-028 §12) is still enforced.
+        - name: package-comments
+          disabled: true
     staticcheck:
       checks:
         - all

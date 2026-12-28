@@ -77,7 +77,7 @@ func acquireListener(host string, port int, strictPort bool) (net.Listener, int,
 	for p := port + 1; p <= port+100; p++ {
 		candidate := fmt.Sprintf("%s:%d", primaryHost, p)
 		if l, err := listenContext("tcp", candidate); err == nil {
-			fmt.Fprintf(os.Stderr, "⚠️  Port %d is busy, switched to available port %d\n", port, p)
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  Port %d is busy, switched to available port %d\n", port, p)
 			return wrapDual(l, p)
 		}
 	}

@@ -100,7 +100,7 @@ func rewriteRefs(
 						resolved = symResolved
 					}
 					if filepath.Base(resolved) != filepath.Base(targetPath) {
-						fmt.Fprintf(os.Stderr, "⚠️  [Case Mismatch] Referenced '$ref: %s' but file on disk is '%s'.\n    Resolved case-insensitively for Linux compatibility. Please normalize file casing.\n", fileRef, filepath.Base(resolved))
+						_, _ = fmt.Fprintf(os.Stderr, "⚠️  [Case Mismatch] Referenced '$ref: %s' but file on disk is '%s'.\n    Resolved case-insensitively for Linux compatibility. Please normalize file casing.\n", fileRef, filepath.Base(resolved))
 					}
 					cleanSlash := filepath.ToSlash(filepath.Clean(resolved))
 					relFromBase := cleanSlash

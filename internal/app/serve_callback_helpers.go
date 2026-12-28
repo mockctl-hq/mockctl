@@ -175,7 +175,7 @@ func dispatchDeclaredCallbacks(
 		if cbSpec != nil && cbSpec.Payload != nil {
 			payload = cbSpec.Payload
 		}
-		fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: %s -> %s]\n", shared.SanitizeANSI(callbackEvent), shared.SanitizeANSI(target))
+		_, _ = fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: %s -> %s]\n", shared.SanitizeANSI(callbackEvent), shared.SanitizeANSI(target))
 		webhooks.DispatchAsynchronouslyWithOptions(context.Background(), target, callbackEvent, payload, "", opFormat, customDelay)
 		return true
 	}
@@ -209,7 +209,7 @@ func dispatchDeclaredCallbacks(
 		if cb.Payload != nil {
 			payload = cb.Payload
 		}
-		fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: %s -> %s]\n", shared.SanitizeANSI(cb.Name), shared.SanitizeANSI(target))
+		_, _ = fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: %s -> %s]\n", shared.SanitizeANSI(cb.Name), shared.SanitizeANSI(target))
 		webhooks.DispatchAsynchronouslyWithOptions(context.Background(), target, cb.Name, payload, "", opFormat, customDelay)
 		dispatched++
 	}
@@ -231,7 +231,7 @@ func dispatchDeclaredCallbacks(
 			"timestamp": time.Now().UTC().Format(time.RFC3339),
 			"path":      r.URL.Path,
 		}
-		fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: callback.dispatched -> %s]\n", shared.SanitizeANSI(dynamicTarget))
+		_, _ = fmt.Fprintf(os.Stderr, "⚡ [Webhook Callback: callback.dispatched -> %s]\n", shared.SanitizeANSI(dynamicTarget))
 		webhooks.DispatchAsynchronouslyWithOptions(context.Background(), dynamicTarget, "callback.dispatched", payload, "", opFormat, customDelay)
 	}
 	return true

@@ -135,16 +135,16 @@ func (pm *PrometheusMetrics) WriteMetricsWithUptime(w io.Writer, journalReqCount
 	var ms goruntime.MemStats
 	goruntime.ReadMemStats(&ms)
 
-	fmt.Fprintf(out, "# HELP mockctl_requests_total Total number of simulated HTTP requests processed\n")
-	fmt.Fprintf(out, "# TYPE mockctl_requests_total counter\nmockctl_requests_total %d\n\n", journalReqCount)
-	fmt.Fprintf(out, "# HELP mockctl_collections_total Total number of active in-memory collections\n")
-	fmt.Fprintf(out, "# TYPE mockctl_collections_total gauge\nmockctl_collections_total %d\n\n", memoryStoreCount)
-	fmt.Fprintf(out, "# HELP mockctl_goroutines_active Current number of active goroutines\n")
-	fmt.Fprintf(out, "# TYPE mockctl_goroutines_active gauge\nmockctl_goroutines_active %d\n\n", goruntime.NumGoroutine())
-	fmt.Fprintf(out, "# HELP mockctl_memory_alloc_bytes Current heap memory allocated in bytes\n")
-	fmt.Fprintf(out, "# TYPE mockctl_memory_alloc_bytes gauge\nmockctl_memory_alloc_bytes %d\n\n", ms.Alloc)
-	fmt.Fprintf(out, "# HELP mockctl_uptime_seconds Server uptime in seconds\n")
-	fmt.Fprintf(out, "# TYPE mockctl_uptime_seconds gauge\nmockctl_uptime_seconds %.3f\n\n", uptimeSec)
+	_, _ = fmt.Fprintf(out, "# HELP mockctl_requests_total Total number of simulated HTTP requests processed\n")
+	_, _ = fmt.Fprintf(out, "# TYPE mockctl_requests_total counter\nmockctl_requests_total %d\n\n", journalReqCount)
+	_, _ = fmt.Fprintf(out, "# HELP mockctl_collections_total Total number of active in-memory collections\n")
+	_, _ = fmt.Fprintf(out, "# TYPE mockctl_collections_total gauge\nmockctl_collections_total %d\n\n", memoryStoreCount)
+	_, _ = fmt.Fprintf(out, "# HELP mockctl_goroutines_active Current number of active goroutines\n")
+	_, _ = fmt.Fprintf(out, "# TYPE mockctl_goroutines_active gauge\nmockctl_goroutines_active %d\n\n", goruntime.NumGoroutine())
+	_, _ = fmt.Fprintf(out, "# HELP mockctl_memory_alloc_bytes Current heap memory allocated in bytes\n")
+	_, _ = fmt.Fprintf(out, "# TYPE mockctl_memory_alloc_bytes gauge\nmockctl_memory_alloc_bytes %d\n\n", ms.Alloc)
+	_, _ = fmt.Fprintf(out, "# HELP mockctl_uptime_seconds Server uptime in seconds\n")
+	_, _ = fmt.Fprintf(out, "# TYPE mockctl_uptime_seconds gauge\nmockctl_uptime_seconds %.3f\n\n", uptimeSec)
 
 	if pm == nil {
 		_, _ = w.Write(out.Bytes())
@@ -167,16 +167,16 @@ func (pm *PrometheusMetrics) WriteMetricsWithUptime(w io.Writer, journalReqCount
 	})
 
 	if len(keys) > 0 {
-		fmt.Fprintf(out, "# HELP http_requests_total Total number of simulated HTTP requests processed\n")
-		fmt.Fprintf(out, "# TYPE http_requests_total counter\n")
+		_, _ = fmt.Fprintf(out, "# HELP http_requests_total Total number of simulated HTTP requests processed\n")
+		_, _ = fmt.Fprintf(out, "# TYPE http_requests_total counter\n")
 		for _, k := range keys {
-			fmt.Fprintf(out, "http_requests_total{method=%q,path=%q,status=%q} %d\n",
+			_, _ = fmt.Fprintf(out, "http_requests_total{method=%q,path=%q,status=%q} %d\n",
 				k.method, k.path, strconv.Itoa(k.status), pm.requests[k])
 		}
-		fmt.Fprintf(out, "\n")
+		_, _ = fmt.Fprintf(out, "\n")
 
-		fmt.Fprintf(out, "# HELP http_request_duration_seconds HTTP request latencies in seconds\n")
-		fmt.Fprintf(out, "# TYPE http_request_duration_seconds histogram\n")
+		_, _ = fmt.Fprintf(out, "# HELP http_request_duration_seconds HTTP request latencies in seconds\n")
+		_, _ = fmt.Fprintf(out, "# TYPE http_request_duration_seconds histogram\n")
 		for _, k := range keys {
 			durs := pm.durations[k]
 			sum := 0.0
@@ -190,14 +190,14 @@ func (pm *PrometheusMetrics) WriteMetricsWithUptime(w io.Writer, journalReqCount
 						count++
 					}
 				}
-				fmt.Fprintf(out, "http_request_duration_seconds_bucket{method=%q,path=%q,status=%q,le=%q} %d\n",
+				_, _ = fmt.Fprintf(out, "http_request_duration_seconds_bucket{method=%q,path=%q,status=%q,le=%q} %d\n",
 					k.method, k.path, strconv.Itoa(k.status), strconv.FormatFloat(bucket, 'f', -1, 64), count)
 			}
-			fmt.Fprintf(out, "http_request_duration_seconds_bucket{method=%q,path=%q,status=%q,le=\"+Inf\"} %d\n",
+			_, _ = fmt.Fprintf(out, "http_request_duration_seconds_bucket{method=%q,path=%q,status=%q,le=\"+Inf\"} %d\n",
 				k.method, k.path, strconv.Itoa(k.status), len(durs))
-			fmt.Fprintf(out, "http_request_duration_seconds_sum{method=%q,path=%q,status=%q} %f\n",
+			_, _ = fmt.Fprintf(out, "http_request_duration_seconds_sum{method=%q,path=%q,status=%q} %f\n",
 				k.method, k.path, strconv.Itoa(k.status), sum)
-			fmt.Fprintf(out, "http_request_duration_seconds_count{method=%q,path=%q,status=%q} %d\n",
+			_, _ = fmt.Fprintf(out, "http_request_duration_seconds_count{method=%q,path=%q,status=%q} %d\n",
 				k.method, k.path, strconv.Itoa(k.status), len(durs))
 		}
 	}

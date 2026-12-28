@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/mockctl-hq/mockctl/internal/runtime"
 	"math/rand"
 	"net/http"
 	"os"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/mockctl-hq/mockctl/internal/data"
 	"github.com/mockctl-hq/mockctl/internal/generator"
+	"github.com/mockctl-hq/mockctl/internal/runtime"
 	"github.com/mockctl-hq/mockctl/internal/shared"
 	"github.com/mockctl-hq/mockctl/internal/spec"
 	"github.com/mockctl-hq/mockctl/internal/storage"

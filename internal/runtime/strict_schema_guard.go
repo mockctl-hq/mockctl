@@ -59,7 +59,7 @@ func CheckDeprecatedProperties(payload map[string]any, deprecatedProps []string)
 		return "", false
 	}
 	joined := strings.Join(foundList, ", ")
-	fmt.Fprintf(os.Stderr, "⚠️  [Deprecated Fields] Request uses deprecated schema properties: %s\n", shared.SanitizeANSI(joined))
+	_, _ = fmt.Fprintf(os.Stderr, "⚠️  [Deprecated Fields] Request uses deprecated schema properties: %s\n", shared.SanitizeANSI(joined))
 	return joined, true
 }
 
@@ -238,14 +238,14 @@ func CheckDeprecatedParameters(w http.ResponseWriter, r *http.Request, depParams
 	for _, p := range depParams {
 		if r.URL.Query().Has(p) {
 			w.Header().Set("Deprecation", "@true")
-			fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Query parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(p), shared.SanitizeANSI(r.URL.Path))
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED PARAM] Query parameter '%s' on %s is deprecated\n", shared.SanitizeANSI(p), shared.SanitizeANSI(r.URL.Path))
 			return
 		}
 	}
 	for _, h := range depHeaders {
 		if r.Header.Get(h) != "" {
 			w.Header().Set("Deprecation", "@true")
-			fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED HEADER] Request header '%s' on %s is deprecated\n", shared.SanitizeANSI(h), shared.SanitizeANSI(r.URL.Path))
+			_, _ = fmt.Fprintf(os.Stderr, "⚠️  [DEPRECATED HEADER] Request header '%s' on %s is deprecated\n", shared.SanitizeANSI(h), shared.SanitizeANSI(r.URL.Path))
 			return
 		}
 	}

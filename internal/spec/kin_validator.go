@@ -64,10 +64,10 @@ func (v *kinSchemaValidator) walkCustomConstraints(s *openapi3.Schema, visited m
 			if rx2, err2 := regexp2.Compile(s.Pattern, regexp2.None); err2 == nil {
 				ecmaPatternRegistry.Store(s, rx2)
 				v.ecmaPatterns[s] = rx2
-				fmt.Fprintf(os.Stderr, "⚠️  [ECMA-262 Regex Fallback] Using regexp2 engine for pattern %q\n", s.Pattern)
+				_, _ = fmt.Fprintf(os.Stderr, "⚠️  [ECMA-262 Regex Fallback] Using regexp2 engine for pattern %q\n", s.Pattern)
 				s.Pattern = ""
 			} else {
-				fmt.Fprintf(os.Stderr, "⚠️  [Regex Fallback Warning] Invalid schema pattern %q skipped: %v\n", s.Pattern, err2)
+				_, _ = fmt.Fprintf(os.Stderr, "⚠️  [Regex Fallback Warning] Invalid schema pattern %q skipped: %v\n", s.Pattern, err2)
 				s.Pattern = ""
 			}
 		}

@@ -33,7 +33,7 @@ func resolveServeAdminToken(opts *ServeOptions) string {
 			opts.AdminToken = tok
 			return tok
 		}
-		readErr = fs.ErrNotExist // empty file: treat as missing, regenerate below by replacing
+		// Empty file: fall through and generate a fresh token below.
 	} else if !errors.Is(readErr, fs.ErrNotExist) {
 		return "" // unreadable for another reason: fail closed, never overwrite
 	}
