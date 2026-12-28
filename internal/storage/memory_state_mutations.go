@@ -17,7 +17,11 @@ func (m *MemoryStateStore) Update(ctx context.Context, collection string, id str
 		return shared.ErrNotFound
 	}
 
-	actualKey, exists := MatchEntityKey(coll, id)
+	payloadID := ""
+	if pID, ok := payload["id"].(string); ok {
+		payloadID = pID
+	}
+	actualKey, exists := ResolveUpdateKey(coll, id, payloadID)
 	if !exists {
 		return shared.ErrNotFound
 	}
@@ -79,6 +83,18 @@ func (m *MemoryStateStore) Patch(ctx context.Context, collection string, id stri
 	existing := coll[actualKey]
 	merged := deepMerge(existing, partial)
 	merged["updatedAt"] = time.Now().UTC().Format(time.RFC3339)
+
+	// Re-resolve against the merged doc's id: if it identifies a different
+	// doc that also matches the path id (duplicate business keys), re-base
+	// the merge on that doc so Get→Patch round-trips stay consistent.
+	if pID, ok := merged["id"].(string); ok && pID != "" {
+		if resolvedKey, ok2 := ResolveUpdateKey(coll, id, pID); ok2 && resolvedKey != actualKey {
+			actualKey = resolvedKey
+			existing = coll[actualKey]
+			merged = deepMerge(existing, partial)
+			merged["updatedAt"] = time.Now().UTC().Format(time.RFC3339)
+		}
+	}
 
 	newID := actualKey
 	if pID, ok := merged["id"].(string); ok && pID != "" {

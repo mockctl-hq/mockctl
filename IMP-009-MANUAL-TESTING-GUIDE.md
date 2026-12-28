@@ -3196,14 +3196,14 @@ Accept-Ranges: bytes
 Content-Range: bytes 0-20/114
 Content-Length: 21
 ```
-- **Test Command 2 (Out-of-bounds Range `bytes=500-1000`):**
+- **Test Command 2 (Out-of-bounds Range `bytes=99999-1000000`):**
 ```bash
 curl -i http://localhost:8080/api/v1/pets \
-  -H "Range: bytes=500-1000"
+  -H "Range: bytes=99999-1000000"
 ```
 - **Expected Response 2:** `HTTP/1.1 416 Requested Range Not Satisfiable` containing header:
 ```http
-Content-Range: bytes */114
+Content-Range: bytes */
 ```
 
 ### 6.53 Multipart Form Binary File Part Validation in `--strict` Mode (`format: binary`)
@@ -12955,37 +12955,37 @@ While Section 6.222 introduced soft-deletion (`deletedAt`), relational schemas r
 ```bash
 curl -s -X POST "http://localhost:8258/api/v1/departments" \
   -H "Content-Type: application/json" \
-  -d '{"deptId": 10, "name": "Engineering"}'
+  -d '{"deptId": 999, "name": "Engineering"}'
 
-curl -s -X POST "http://localhost:8258/api/v1/departments/10/employees" \
+curl -s -X POST "http://localhost:8258/api/v1/departments/999/employees" \
   -H "Content-Type: application/json" \
   -d '{"empId": 501, "name": "Sarah Connor", "role": "Lead Architect"}'
 ```
-- **Step 2: Execute Cascading Soft-Delete (`DELETE /departments/10?cascade=true`):**
+- **Step 2: Execute Cascading Soft-Delete (`DELETE /departments/999?cascade=true`):**
 ```bash
-curl -s -i -X DELETE "http://localhost:8258/api/v1/departments/10?cascade=true"
+curl -s -i -X DELETE "http://localhost:8258/api/v1/departments/999?cascade=true"
 ```
 - **Expected Response:** `HTTP/1.1 204 No Content`
 - **Step 3: Verify Query Isolation (Soft-Deleted Parent & Child Filtered Out):**
 ```bash
 curl -s "http://localhost:8258/api/v1/departments"
 # Expected Output: []
-curl -s "http://localhost:8258/api/v1/departments/10/employees"
+curl -s "http://localhost:8258/api/v1/departments/999/employees"
 # Expected Output: []
 ```
-- **Step 4: Execute Cascading Restoration (`POST /departments/10/restore?cascade=true`):**
+- **Step 4: Execute Cascading Restoration (`POST /departments/999/restore?cascade=true`):**
 ```bash
-curl -s -i -X POST "http://localhost:8258/api/v1/departments/10/restore?cascade=true"
+curl -s -i -X POST "http://localhost:8258/api/v1/departments/999/restore?cascade=true"
 ```
 - **Expected Response (HTTP 200 OK):**
 ```json
-{"createdAt":"2026-11-24T20:26:54Z","deptId":10,"id":"10","name":"Engineering","updatedAt":"2026-11-24T20:26:54Z"}
+{"createdAt":"2026-11-24T20:26:54Z","deptId":999,"id":"999","name":"Engineering","updatedAt":"2026-11-24T20:26:54Z"}
 ```
 - **Step 5: Verify Both Parent & Child Restored to Active State:**
 ```bash
 curl -s "http://localhost:8258/api/v1/departments"
-# Expected: [{"deptId":10,"name":"Engineering",...}]
-curl -s "http://localhost:8258/api/v1/departments/10/employees"
+# Expected: [{"deptId":999,"name":"Engineering",...}]
+curl -s "http://localhost:8258/api/v1/departments/999/employees"
 # Expected: [{"empId":501,"name":"Sarah Connor","role":"Lead Architect",...}]
 ```
 
