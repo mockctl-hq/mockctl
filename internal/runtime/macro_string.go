@@ -19,10 +19,6 @@ var (
 	slugNonAlpha = regexp.MustCompile(`[^a-z0-9]+`)
 )
 
-func getCompiledRegex(pattern string) (*regexp.Regexp, error) {
-	return defaultMacroState.compiledRegex(pattern)
-}
-
 func runRegexWithTimeout[T any](fn func() T, fallback T) T {
 	ch := make(chan T, 1)
 	go func() {

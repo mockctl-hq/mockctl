@@ -16,7 +16,7 @@ test-integration: ## Run slow integration tests
 	go test -race -tags=integration -v ./...
 
 lint: ## Run golangci-lint
-	golangci-lint run
+	golangci-lint run --build-tags=integration
 
 clean: ## Remove build artifacts
 	rm -rf bin/
