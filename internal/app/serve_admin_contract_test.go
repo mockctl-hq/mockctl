@@ -185,6 +185,37 @@ func TestServe_TxTimestampsUseInjectedClock(t *testing.T) {
 	}
 }
 
+// EDL-062 extension: the inbound webhook receiver is mock surface — external
+// senders cannot hold a Mockctl admin token, so no Authorization and no
+// Accept-Version are required (HMAC verification still applies when a
+// secret is configured). Regression test for the Batch 6 follow-up.
+func TestServe_WebhookReceiverIsMockSurface(t *testing.T) {
+	base, _ := startServer(t, smokeSpec)
+
+	// Loopback, no token, no Accept-Version (explicit empty values suppress
+	// harness auto-injection): must be accepted as mock traffic.
+	resp, _ := doRequest(t, "POST", base+"/__mockctl/webhooks/receive/order.completed",
+		strings.NewReader(`{"event":"order.completed"}`),
+		map[string]string{
+			"Content-Type":   "application/json",
+			"Authorization":  "",
+			"Accept-Version": "",
+		})
+	assertStatus(t, resp, http.StatusOK)
+
+	// Simulated external sender (forwarded IP): still mock surface, not
+	// admin-gated, so no 401/403.
+	resp, _ = doRequest(t, "POST", base+"/__mockctl/webhooks/receive/order.completed",
+		strings.NewReader(`{"event":"order.completed"}`),
+		map[string]string{
+			"Content-Type":    "application/json",
+			"Authorization":   "",
+			"Accept-Version":  "",
+			"X-Forwarded-For": "203.0.113.9",
+		})
+	assertStatus(t, resp, http.StatusOK)
+}
+
 func TestServe_AdminCORS_PreflightEvenWithNoCORS(t *testing.T) {
 	base, _ := startServer(t, smokeSpec, func(o *ServeOptions) { o.NoCORS = true })
 

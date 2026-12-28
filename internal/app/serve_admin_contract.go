@@ -82,10 +82,12 @@ func adminContractMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// SSE streams (browser EventSource cannot set custom headers) and
+		// SSE streams (browser EventSource cannot set custom headers),
 		// redirect-simulation utilities (followed by the app under test as
-		// ordinary traffic) are exempt from the version/content contract.
-		if (path == "/__mockctl/events" && r.Method == http.MethodGet) || strings.HasPrefix(path, "/__mockctl/redirect/") {
+		// ordinary traffic), and the inbound webhook receiver (mock surface
+		// per EDL-062 extension — external senders send HMAC signatures, not
+		// Mockctl admin headers) are exempt from the version/content contract.
+		if (path == "/__mockctl/events" && r.Method == http.MethodGet) || strings.HasPrefix(path, "/__mockctl/redirect/") || strings.HasPrefix(path, "/__mockctl/webhooks/receive/") {
 			next.ServeHTTP(w, r)
 			return
 		}

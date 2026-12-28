@@ -4,7 +4,7 @@
 >
 > **Document ID:** PKS-027
 >
-> **Version:** 1.2
+> **Version:** 1.3
 >
 > **Status:** Approved
 >
@@ -196,6 +196,8 @@ Mock:ctl ships two distinct runtime modes, and the endpoints in §§6.1–6.6 do
 
 Missing daemon items (`status`, state export, `system/*`) are tracked as daemon-scope backlog, not headless-serve compliance gaps. (EDL-063)
 
+**Inbound webhook receiver as mock surface:** `POST /__mockctl/webhooks/receive/*` simulates an external system delivering webhooks *to* Mock:ctl; like OAuth mirror paths (EDL-062) it is mock surface, not admin surface — §§5.1–5.2 token rules and the §2/§7 header contract do not apply to it (external senders hold HMAC secrets, not Mock:ctl admin tokens). When a webhook secret is configured, the receiver's own HMAC signature verification still applies.
+
 ## 6.1 System Health (Docker / CI Readiness)
 - `GET /__mockctl/health`
   - A completely unauthenticated carve-out from §§5.1–5.2: a lightweight endpoint that MUST return exactly `{"status":"ok"}`. Used exclusively for Docker/Kubernetes health checks and CI/CD readiness probes.
@@ -289,6 +291,7 @@ By protecting the `/__mockctl/` namespace and strictly enforcing JSON envelopes,
 | 1.0 | 2026-08-15 | Added Monetization APIs, WebSockets, Header Versioning, and Final Approval |
 | 1.1 | 2026-12-27 | IMP-009 Step-2.5 solidification: §1 namespaced probes (EDL-061), §2 media-type + RFC exceptions (EDL-061/062), §5.1/§5.2 admin access policy (EDL-058), §6.1 health carve-out (EDL-058/061), OAuth mirror mock-surface note (EDL-062) |
 | 1.2 | 2026-12-28 | §6.0 mode applicability: daemon (multi-project, SystemStore) vs headless serve (single-spec) endpoint scope — resolves audit finding V2-027-12 as documentation scope clarification, no serve code change (EDL-063) |
+| 1.3 | 2026-12-28 | §6.0: inbound webhook receiver (`/__mockctl/webhooks/receive/*`) classified as mock surface — exempt from admin token/version contract, HMAC verification unchanged (EDL-062 extension) |
 
 ---
 
@@ -312,7 +315,7 @@ By protecting the `/__mockctl/` namespace and strictly enforcing JSON envelopes,
 
 **Document Status:** ✅ Approved
 
-**Version:** 1.2
+**Version:** 1.3
 
 **Review Status:** ✅ Reviewed & Approved
 

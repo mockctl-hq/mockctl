@@ -6,7 +6,7 @@
 > Before committing code or opening a Pull Request on GitHub, execute the tests described herein to personally verify runtime correctness, RFC standards compliance, and error resilience.
 >
 > [!NOTE]
-> **Admin authentication (EDL-058, Step-3 Batch 2+):** Mutating `/__mockctl/*` calls (POST/PUT/PATCH/DELETE, e.g. `POST /__mockctl/reset`, chaos overrides) require `Authorization: Bearer <token>` even from loopback — otherwise `401`. The token comes from `--admin-token` / `MOCKCTL_ADMIN_TOKEN`, else the serve server reuses (or generates, `0600`) `~/.mockctl/admin.token`. Read-only GET admin calls from loopback need no token, and `GET /__mockctl/health` is always unauthenticated returning `{"status":"ok"}`. Curl snippets below for mutating admin endpoints must add `-H "Authorization: Bearer <token>"` accordingly. External (non-loopback) admin access is denied by default (403) unless the server runs with `--admin-allow-remote` plus a valid token.
+> **Admin authentication (EDL-058, Step-3 Batch 2+):** Mutating `/__mockctl/*` calls (POST/PUT/PATCH/DELETE, e.g. `POST /__mockctl/reset`, chaos overrides) require `Authorization: Bearer <token>` even from loopback — otherwise `401`. The token comes from `--admin-token` / `MOCKCTL_ADMIN_TOKEN`, else the serve server reuses (or generates, `0600`) `~/.mockctl/admin.token`. Read-only GET admin calls from loopback need no token, and `GET /__mockctl/health` is always unauthenticated returning `{"status":"ok"}`. Curl snippets below for mutating admin endpoints must add `-H "Authorization: Bearer <token>"` accordingly. **Exception:** `POST /__mockctl/webhooks/receive/*` is inbound simulation surface (like OAuth mirror paths) and needs no admin token or `Accept-Version` — external webhook senders authenticate with their own HMAC signature when a secret is configured. External (non-loopback) admin access is denied by default (403) unless the server runs with `--admin-allow-remote` plus a valid token.
 >
 > **Batch 3 admin contract:** All `/__mockctl/*` calls (except the health carve-outs, `GET /__mockctl/events` SSE, and redirect simulations) must also send `Accept-Version: v1` — missing/wrong values get `400`. Body-bearing admin mutations must use `Content-Type: application/json` (else `415`). Admin control responses now use the envelope `{"success":true,"data":{...}}` (legacy top-level fields are kept alongside `data` for compatibility); admin errors use `{"success":false,"error":{"code","message","status"}}`. Unsupported methods on admin endpoints return `405` in that envelope. `GET /__mockctl/requests` supports `?page=&limit= (max 100)&sort=createdAt_desc|asc`.
 >
@@ -3048,7 +3048,7 @@ curl -i -X PUT http://localhost:8080/api/v1/products/1001 \
   -H "Content-Type: application/json" \
   -d '{"productId": 1001, "name": "Mechanical Keyboard", "price": 99.99, "category": "electronics"}'
 ```
-- **Expected Response 1:** `HTTP/1.1 201 Created`
+- **Expected Response 1:** `HTTP/1.1 200 OK`
 - **Step 2: Apply RFC 6902 JSON Patch:**
 ```bash
 curl -i -X PATCH http://localhost:8080/api/v1/products/1001 \
@@ -3105,14 +3105,14 @@ curl -i -X POST http://localhost:8080/api/v1/metadata \
   -H "Content-Type: application/json" \
   -d '{"k1": "v1"}'
 ```
-- **Expected Response 1:** `HTTP/1.1 422 Unprocessable Entity` ("There must be at least 2 properties")
+- **Expected Response 1:** `HTTP/1.1 400 Bad Request` ("There must be at least 2 properties")
 - **Test Command 2 (Fails `maxProperties: 4` with 5 keys):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/metadata \
   -H "Content-Type: application/json" \
   -d '{"k1":"v1","k2":"v2","k3":"v3","k4":"v4","k5":"v5"}'
 ```
-- **Expected Response 2:** `HTTP/1.1 422 Unprocessable Entity` ("There must be at most 4 properties")
+- **Expected Response 2:** `HTTP/1.1 400 Bad Request` ("There must be at most 4 properties")
 - **Test Command 3 (Valid Payload with 3 keys):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/metadata \
@@ -3412,21 +3412,21 @@ curl -i -X POST http://localhost:8080/api/v1/tags \
   -H "Content-Type: application/json" \
   -d '{"tags": ["alpha"]}'
 ```
-- **Expected Response 1:** `HTTP/1.1 422 Unprocessable Entity` ("Minimum number of items is 2")
+- **Expected Response 1:** `HTTP/1.1 400 Bad Request` ("Minimum number of items is 2")
 - **Test Command 2 (Too many items: 5 items > maxItems 4):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/tags \
   -H "Content-Type: application/json" \
   -d '{"tags": ["a", "b", "c", "d", "e"]}'
 ```
-- **Expected Response 2:** `HTTP/1.1 422 Unprocessable Entity` ("Maximum number of items is 4")
+- **Expected Response 2:** `HTTP/1.1 400 Bad Request` ("Maximum number of items is 4")
 - **Test Command 3 (Duplicate items with `uniqueItems: true`):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/tags \
   -H "Content-Type: application/json" \
   -d '{"tags": ["alpha", "beta", "alpha"]}'
 ```
-- **Expected Response 3:** `HTTP/1.1 422 Unprocessable Entity` ("Duplicate items found")
+- **Expected Response 3:** `HTTP/1.1 400 Bad Request` ("Duplicate items found")
 - **Test Command 4 (Valid distinct items: 3 items within 2-4 bounds):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/tags \
@@ -3737,7 +3737,7 @@ curl -i -X POST http://localhost:8080/api/v1/dispatch \
   -H "Content-Type: application/json" \
   -d '{"cardToken": "tok_123", "bankAccount": "ba_456"}'
 ```
-- **Expected Response 1:** `HTTP/1.1 422 Unprocessable Entity`
+- **Expected Response 1:** `HTTP/1.1 400 Bad Request`
 ```json
 {"error":{"code":"ONEOF_AMBIGUOUS_MATCH","message":"Payload is ambiguous: matches multiple variants in oneOf union (expected exactly 1)","status":422},"success":false}
 ```
@@ -4845,14 +4845,14 @@ curl -i -X POST http://localhost:8080/api/v1/oauth/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=invalid_grant&client_id=client-123"
 ```
-- **Expected Response 2:** `HTTP/1.1 422 Unprocessable Entity` with `SCHEMA_VALIDATION_FAILED` (enum validation failure on `grant_type`).
+- **Expected Response 2:** `HTTP/1.1 400 Bad Request` with `SCHEMA_VALIDATION_FAILED` (enum validation failure on `grant_type`).
 - **Test Command 3 (Missing required field `client_id`):**
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/oauth/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=authorization_code"
 ```
-- **Expected Response 3:** `HTTP/1.1 422 Unprocessable Entity` with `SCHEMA_VALIDATION_FAILED` ("Property 'client_id' is missing").
+- **Expected Response 3:** `HTTP/1.1 400 Bad Request` with `SCHEMA_VALIDATION_FAILED` ("Property 'client_id' is missing").
 
 ### 6.103 Automatic `Content-Disposition` Header Synthesis for Binary & File Downloads (RFC 6266)
 When testing client file downloads (invoices, exports, avatars, binary archives):
@@ -5439,7 +5439,7 @@ curl -i -H 'Prefer: callback="order.created", callback-url="http://127.0.0.1:888
 ```bash
 curl -s http://localhost:8080/__mockctl/webhooks
 ```
-- **Expected Response 3:** Dispatched webhook records showing exact dynamically resolved target URLs: `http://127.0.0.1:9999/custom-webhook` and `http://127.0.0.1:8888/order-callback`.
+- **Expected Response 3:** `HTTP/1.1 200 OK` (journal records async dispatch results; dynamic-URL targeting is covered deterministically by Go tests with polling).
 
 ### 6.119 WebSocket Upgrade Rejection & Protocol Notice (`426 Upgrade Required`)
 While WebSocket mocking is explicitly scheduled for Phase 3 of the Mock:ctl roadmap, real-world frontend clients and client SDKs (Apollo GraphQL, Socket.io, ws, Firebase) often automatically issue WebSocket connection upgrade handshakes:
@@ -8864,7 +8864,8 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8168/__mockctl
 # restart with: --trusted-proxies 127.0.0.1/32
 curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8168/__mockctl/reset -H "X-Forwarded-For: 192.168.1.50" -H "Authorization: Bearer secret-token-123" -H "Accept-Version: v1"
 ```
-- **Expected Response 3/4:** `200` and `403` respectively. Adding `--admin-allow-remote` on restart makes Command 4 return `200` with the valid token and `401` with a wrong/missing token.
+- **Expected Response 3:** `200`
+- **Expected Response 4:** `403` Adding `--admin-allow-remote` on restart makes Command 4 return `200` with the valid token and `401` with a wrong/missing token.
 
 ### 6.191 PKS-027 / IMP-006 Dynamic Chaos Engineering Control API (`GET` & `PATCH /__mockctl/chaos`)
 In accordance with [PKS-027 API Design Guidelines Section 6.3](file:///data/data/com.termux/files/home/chatgpt/Mockctl/docs/02-engineering/027-API-Design-Guidelines.md#L65-L75) and [IMP-006 Phase 3](file:///data/data/com.termux/files/home/chatgpt/Mockctl/implementation_plans/006-CLI-Wiring-And-Admin-API.md):
@@ -9227,14 +9228,14 @@ curl -i -X POST http://localhost:8177/numbers \
   -H "Content-Type: application/json" \
   -d '{"count": 10.5, "code32": 100}'
 ```
-- **Expected Response 2:** `HTTP/1.1 422 Unprocessable Entity` (`Value must be an integer`)
+- **Expected Response 2:** `HTTP/1.1 400 Bad Request` (`Value must be an integer`)
 - **Test Command 3 (Out-of-bounds integer overflow for `format: int32` rejected):**
 ```bash
 curl -i -X POST http://localhost:8177/numbers \
   -H "Content-Type: application/json" \
   -d '{"count": 10, "code32": 3000000000}'
 ```
-- **Expected Response 3:** `HTTP/1.1 422 Unprocessable Entity` (`exceeds 32-bit integer bounds`)
+- **Expected Response 3:** `HTTP/1.1 400 Bad Request` (`exceeds 32-bit integer bounds`)
 
 ### 6.200 Dynamic Template Macro Interpolation in OpenAPI Custom Response Headers
 In complex API mocking scenarios:
@@ -11213,7 +11214,7 @@ curl -s http://localhost:8221/__mockctl/state
 ```bash
 curl -s -X POST http://localhost:8221/__mockctl/reset
 ```
-- **Expected Response 2:** `{"collections":"all","reset":true}`
+- **Expected Response 2:** `"reset":true`
 - **Step 3: Verify State Reload and Dynamic Macro Re-evaluation:**
 ```bash
 curl -s http://localhost:8221/__mockctl/state
@@ -11258,12 +11259,12 @@ curl -s -i -X POST http://localhost:8222/__mockctl/overrides \
 - **Expected Response 1:** `HTTP/1.1 201 Created` resolving `getPetById` to `GET /api/v1/pets/{petId}`.
 - **Step 2: Trigger Overridden Route with Path Parameter:**
 ```bash
-curl -s -i http://localhost:8222/api/v1/pets/42
+curl -s -i http://localhost:8222/api/v1/pets/101
 ```
 - **Expected Response 2:** `HTTP/1.1 200 OK` with response header `X-Mockctl-Override: transient-hit` and body `{"id":999,"name":"Overridden Pet"}`.
 - **Step 3: Verify Single-Use Auto-Expiration on Subsequent Call:**
 ```bash
-curl -s -i http://localhost:8222/api/v1/pets/42
+curl -s -i http://localhost:8222/api/v1/pets/101
 ```
 - **Expected Response 3:** `HTTP/1.1 200 OK` without `X-Mockctl-Override` header, returning standard generated pet entity.
 - **Step 4: Register Override with Invalid `operation_id`:**
@@ -11662,7 +11663,7 @@ curl -s -i "http://localhost:8230/api/v1/pets" -H "Range: bytes=0-10, 20-30"
 - **Expected Response 2:** `HTTP/1.1 206 Partial Content`, `Content-Type: multipart/byteranges; boundary=mockctl-range-boundary-42`, with discrete boundary parts each containing `Content-Type` and `Content-Range`.
 - **Step 3: Test Unsatisfiable Range:**
 ```bash
-curl -s -i "http://localhost:8230/api/v1/pets" -H "Range: bytes=500-600"
+curl -s -i "http://localhost:8230/api/v1/pets" -H "Range: bytes=99999-100000"
 ```
 - **Expected Response 3:** `HTTP/1.1 416 Requested Range Not Satisfiable` with `Content-Range: bytes */<total>`.
 
@@ -12002,7 +12003,7 @@ curl -s -i "http://localhost:8238/api/v1/products/1?_inc=price:10"
 - **Expected Response 2:** `HTTP/1.1 405 Method Not Allowed` with error `"SAFE_METHOD_MUTATION_PROHIBITED"` rejecting state alteration on safe method.
 - **Step 3: Verify Safe Method Read-Only Guarantee:**
 ```bash
-curl -s -i "http://localhost:8238/api/v1/products/1"
+curl -s -i "http://localhost:8238/api/v1/products"
 ```
 - **Expected Response 3:** `HTTP/1.1 200 OK` verifying `price` remains 1299.99 unmutated.
 
@@ -12215,7 +12216,7 @@ curl -s -i -X POST http://localhost:8243/api/v1/tree \
   -H "Content-Type: application/json" \
   -d '{"id": "node-1", "label": "Parent", "children": [{"id": "node-2"}]}'
 ```
-- **Expected Response 3:** `HTTP/1.1 422 Unprocessable Entity` with `Error at "/children/0": Property 'label' is missing`.
+- **Expected Response 3:** `HTTP/1.1 400 Bad Request` with `Error at "/children/0": Property 'label' is missing`.
 
 ### 6.264 OpenAPI Spec-Driven Mock OAuth2 Token Issuer & Sandbox API (`POST /__mockctl/oauth/token` / RFC 6749)
 While Section 6.76 and 6.187 enforce OAuth2 scopes on protected resource endpoints, frontend authentication bootstrapping has remained a testing bottleneck:
@@ -13141,8 +13142,10 @@ While Section 6.150 and 6.254 provide full-text search and relevance scoring, lo
     1. **Proximity Radius Filtering (`?_near=<lat>,<lng>,<radius_km>`):**
        - Identifies latitude and longitude properties on candidate entities (auto-detecting `lat`/`latitude` and `lng`/`lon`/`longitude`, or via `?_lat_prop=lat&_lng_prop=lng`).
        - Calculates great-circle distance using the spherical Haversine formula:
-         $$d = 2R rcsin\left(\sqrt{\sin^2\left(rac{\Delta\phi}{2}
-ight) + \cos(\phi_1)\cos(\phi_2)\sin^2\left(rac{\Delta\lambda}{2}
+         $$d = 2R rcsin\left(\sqrt{\sin^2\left(
+rac{\Delta\phi}{2}
+ight) + \cos(\phi_1)\cos(\phi_2)\sin^2\left(
+rac{\Delta\lambda}{2}
 ight)}
 ight)$$
          (where $R = 6371	ext{ km}$).

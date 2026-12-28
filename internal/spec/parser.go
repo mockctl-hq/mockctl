@@ -51,6 +51,10 @@ func (p *OpenAPIParser) ParseFile(ctx context.Context, path string) (*SpecModel,
 }
 
 func (p *OpenAPIParser) ParseData(ctx context.Context, data []byte) (*SpecModel, error) {
+	// Formats must be registered before kin-openapi validates the document
+	// (regression found by the manual suite: deferred registration in the
+	// validator ctor ran too late for `format: uuid` parameters).
+	registerKinStringFormats()
 	rawWebhooks := ExtractWebhooksFromBytes(data)
 	data = PreprocessOpenAPI(data)
 	// Security: SSRF & LFI Prevention
@@ -72,6 +76,7 @@ func (p *OpenAPIParser) ParseData(ctx context.Context, data []byte) (*SpecModel,
 
 // ParseDoc builds a SpecModel from an already loaded and validated openapi3.Swagger document.
 func (p *OpenAPIParser) ParseDoc(ctx context.Context, doc *openapi3.Swagger) (*SpecModel, error) {
+	registerKinStringFormats()
 	if doc == nil {
 		return nil, fmt.Errorf("nil openapi specification document")
 	}

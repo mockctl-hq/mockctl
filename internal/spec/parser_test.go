@@ -110,6 +110,47 @@ paths:
 	}
 }
 
+// TestParseData_CustomStringFormats is a regression test: kin-openapi
+// formats (uuid etc.) must be registered before document validation, or
+// specs using them in parameters fail to load entirely.
+func TestParseData_CustomStringFormats(t *testing.T) {
+	content := `
+openapi: 3.0.0
+info:
+  title: Format API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+`
+	parser := NewOpenAPIParser()
+	model, err := parser.ParseData(context.Background(), []byte(content))
+	if err != nil {
+		t.Fatalf("expected spec with format: uuid to parse, got %v", err)
+	}
+	if len(model.Routes) != 1 {
+		t.Fatalf("expected 1 route, got %d", len(model.Routes))
+	}
+}
+
 func TestParseFile_Security_FileSizeLimit(t *testing.T) {
 	// Create a file larger than 50MB
 	tmpDir := t.TempDir()

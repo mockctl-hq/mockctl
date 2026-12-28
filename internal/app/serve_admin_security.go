@@ -32,6 +32,16 @@ func adminSecurityMiddleware(s *HeadlessServer) func(http.Handler) http.Handler 
 				return
 			}
 
+			// EDL-062 extension (Batch 6 follow-up): the inbound webhook
+			// receiver is mock surface, not admin surface — external senders
+			// (the whole point of the endpoint) cannot hold a Mockctl admin
+			// token. Its own HMAC verification still applies when a secret
+			// is configured (enforced in the receiver handler itself).
+			if strings.HasPrefix(r.URL.Path, "/__mockctl/webhooks/receive/") {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			// PKS-027 §5.4: hard 100 req/s per client on the admin path
 			// (health carve-out above is exempt — probes poll legitimately).
 			if !limiter.allow(adminClientKey(r.RemoteAddr)) {
