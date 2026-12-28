@@ -146,7 +146,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	systemStore, err := storage.NewBBoltSystemStore(dbPath)
 	if err != nil {
 		if errors.Is(err, bbolt.ErrTimeout) {
-			fmt.Println("🚫 Error: Mock:ctl is already running in another terminal. Please close it first.")
+			_, _ = fmt.Println("🚫 Error: Mock:ctl is already running in another terminal. Please close it first.")
 			os.Exit(1)
 		}
 		return nil, fmt.Errorf("failed to open system database: %w", err)

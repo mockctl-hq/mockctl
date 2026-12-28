@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -171,7 +172,9 @@ func (b *BBoltSystemStore) GetTelemetryHistory(ctx context.Context, limit int) (
 		// Iterate backwards from the newest log to get the most recent `limit` logs
 		for k, v := c.Last(); k != nil && count < limit; k, v = c.Prev() {
 			var data map[string]any
-			if err := json.Unmarshal(v, &data); err == nil {
+			dec := json.NewDecoder(bytes.NewReader(v))
+			dec.UseNumber()
+			if err := dec.Decode(&data); err == nil {
 				results = append(results, data)
 				count++
 			}

@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Bulk Delete Filter API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8200/api/v1
+paths:
+  /notifications:
+    get:
+      summary: List notifications
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "201":
+          description: Created
+    delete:
+      summary: Bulk delete notifications by filter
+      responses:
+        "200":
+          description: OK
+  /notifications/{id}:
+    get:
+      summary: Get notification
+      responses:
+        "200":
+          description: OK
+    delete:
+      summary: Delete single notification
+      responses:
+        "204":
+          description: Deleted

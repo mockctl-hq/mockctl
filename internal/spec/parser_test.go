@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,95 @@ paths:
 	}
 }
 
+// TestParseData_ReservedAdminNamespaceRejected is a regression test for
+// V-027-01 (PKS-027 §1): a user spec route inside /__mockctl/ must fail at
+// load time, while a merely similar prefix (/__mockctl-custom) stays valid.
+func TestParseData_ReservedAdminNamespaceRejected(t *testing.T) {
+	reserved := `
+openapi: 3.0.0
+info:
+  title: Collision API
+  version: 1.0.0
+paths:
+  /__mockctl/reset:
+    post:
+      responses:
+        '200':
+          description: OK
+`
+	parser := NewOpenAPIParser()
+	if _, err := parser.ParseData(context.Background(), []byte(reserved)); err == nil {
+		t.Fatalf("expected reserved-namespace spec to be rejected, got nil error")
+	} else if want := "/__mockctl/reset"; !strings.Contains(err.Error(), want) {
+		t.Errorf("expected error to mention route %q, got %v", want, err)
+	}
+
+	similar := `
+openapi: 3.0.0
+info:
+  title: Similar Prefix API
+  version: 1.0.0
+paths:
+  /__mockctl-custom:
+    get:
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+`
+	model, err := parser.ParseData(context.Background(), []byte(similar))
+	if err != nil {
+		t.Fatalf("expected similar-prefix spec to parse, got %v", err)
+	}
+	if len(model.Routes) != 1 || model.Routes[0].Path != "/__mockctl-custom" {
+		t.Errorf("expected single /__mockctl-custom route, got %+v", model.Routes)
+	}
+}
+
+// TestParseData_CustomStringFormats is a regression test: kin-openapi
+// formats (uuid etc.) must be registered before document validation, or
+// specs using them in parameters fail to load entirely.
+func TestParseData_CustomStringFormats(t *testing.T) {
+	content := `
+openapi: 3.0.0
+info:
+  title: Format API
+  version: 1.0.0
+paths:
+  /items:
+    get:
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+`
+	parser := NewOpenAPIParser()
+	model, err := parser.ParseData(context.Background(), []byte(content))
+	if err != nil {
+		t.Fatalf("expected spec with format: uuid to parse, got %v", err)
+	}
+	if len(model.Routes) != 1 {
+		t.Fatalf("expected 1 route, got %d", len(model.Routes))
+	}
+}
+
 func TestParseFile_Security_FileSizeLimit(t *testing.T) {
 	// Create a file larger than 50MB
 	tmpDir := t.TempDir()
@@ -106,9 +196,12 @@ components:
 	_ = os.WriteFile(path, []byte(content), 0644)
 
 	parser := NewOpenAPIParser()
-	_, err := parser.ParseFile(context.Background(), path)
-	if err == nil {
-		t.Fatalf("expected error due to circular reference, got nil")
+	model, err := parser.ParseFile(context.Background(), path)
+	if err != nil {
+		t.Fatalf("expected circular reference to be tolerated without stack overflow, got error: %v", err)
+	}
+	if model == nil {
+		t.Fatal("expected a parsed model for circular schema, got nil")
 	}
 }
 

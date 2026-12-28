@@ -4,7 +4,7 @@
 >
 > **Document ID:** PKS-030
 >
-> **Version:** 1.0
+> **Version:** 1.1
 >
 > **Status:** Approved
 >
@@ -14,7 +14,7 @@
 >
 > **Created:** 2026-08-18
 >
-> **Last Updated:** 2026-08-18
+> **Last Updated:** 2026-12-27
 >
 > **Category:** Engineering
 >
@@ -166,7 +166,7 @@ To manage complexity, Mock:ctl will distribute artifacts in three progressive ph
 - **Docker:** Official Docker images (`docker pull mockctl:latest`) published to GitHub Container Registry (GHCR) and Docker Hub.
   - *Security Rule:* Docker images MUST be built using **multi-stage builds** starting from a `scratch` or `alpine` base to keep the image size under 20MB.
   - *Runtime Rule:* The container MUST be configured to run as a **non-root** user to minimize the security attack surface.
-  - *Reliability Rule:* The Dockerfile MUST include a `HEALTHCHECK` instruction that pings the Mock:ctl `/health` endpoint to enable automatic container restarts on failure.
+  - *Reliability Rule:* The Dockerfile MUST include a `HEALTHCHECK` instruction that pings the Mock:ctl `/__mockctl/health` endpoint to enable automatic container restarts on failure.
   - *Data Safety Rule:* Docker deployment instructions MUST mandate mounting the `bbolt` database to a **Persistent Volume** to prevent catastrophic data loss if the container is destroyed.
   - *Resource Quota Rule:* Container manifests MUST explicitly define CPU and Memory Requests/Limits (e.g., `memory: 256Mi`, `cpu: 100m`) to prevent Out of Memory (OOM) node crashes.
   - *Observability Rule:* When running inside a container, Mock:ctl MUST automatically switch its logging output to **Structured JSON** for seamless ingestion by Datadog, ELK, or Loki.
@@ -178,7 +178,7 @@ When Mock:ctl is deployed on an end-user's machine, runtime panics are difficult
 
 ## 4.5 Zero-Downtime Deployments (Cloud API Mocks)
 For enterprise teams deploying Mock:ctl permanently on cloud servers (via Docker Swarm or Kubernetes):
-- The deployment architecture MUST support **Rolling Updates** (Blue/Green). A new container instance must report as healthy (via the `/health` endpoint) before the orchestrator shuts down the old version, ensuring zero downtime for running tests.
+- The deployment architecture MUST support **Rolling Updates** (Blue/Green). A new container instance must report as healthy (via the `/__mockctl/health` endpoint) before the orchestrator shuts down the old version, ensuring zero downtime for running tests.
 - **Graceful Shutdown & Draining:** When Kubernetes sends a `SIGTERM` signal, the Mock:ctl server MUST NOT die immediately. It must gracefully finish processing all in-flight HTTP requests and flush logs to disk before exiting.
 
 ## 4.6 Helm Charts & Orchestration
@@ -219,6 +219,7 @@ The Deployment Architecture ensures that Mock:ctl scales from source code to a g
 | Version | Date | Description |
 |----------|------------|----------------------------------------------|
 | 1.0 | 2026-08-18 | Initial Draft |
+| 1.1 | 2026-12-27 | IMP-009 Step-2.5 solidification: health-probe path aligned to `/__mockctl/health` (PKS-027 §6.1 namespace) (EDL-061) |
 
 ---
 
@@ -244,7 +245,7 @@ The Deployment Architecture ensures that Mock:ctl scales from source code to a g
 
 **Document Status:** ✅ Approved
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Review Status:** ✅ Reviewed & Approved
 

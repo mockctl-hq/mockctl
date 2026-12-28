@@ -1,0 +1,308 @@
+openapi: 3.0.3
+info:
+  title: Stateful Products CRUD & Query API
+  version: 1.0.0
+  description: Specification designed for testing stateful mutations, dynamic PKs, unique constraints, and advanced query filters.
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /products:
+    get:
+      summary: Query products with filtering, slicing and sorting
+      operationId: listProducts
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+        - name: sort
+          in: query
+          schema:
+            type: string
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+        - name: q
+          in: query
+          schema:
+            type: string
+          x-aliases:
+            - query
+            - searchTerm
+      responses:
+        "200":
+          description: Paginated products list
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+            Link:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      summary: Create new product or bulk products
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              x-unique-together:
+                - ["name", "category"]
+              oneOf:
+                - $ref: "#/components/schemas/NewProduct"
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/NewProduct"
+      responses:
+        "201":
+          description: Product created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "409":
+          description: Primary key or unique constraint violation
+    put:
+      summary: Bulk upsert products
+      operationId: bulkUpsertProducts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/Product"
+      responses:
+        "200":
+          description: Products upserted
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    patch:
+      summary: Bulk partial update
+      operationId: bulkPatchProducts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [productId]
+                properties:
+                  productId:
+                    type: integer
+      responses:
+        "200":
+          description: Products updated
+    delete:
+      summary: Bulk delete products by IDs
+      operationId: bulkDeleteProducts
+      parameters:
+        - name: ids
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deletion summary
+        "204":
+          description: Successfully deleted
+  /products/{productId}:
+    get:
+      summary: Get product by productId
+      operationId: getProductById
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Product not found
+    put:
+      summary: Create or replace product
+      operationId: updateProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewProduct"
+      responses:
+        "200":
+          description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "201":
+          description: Product created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    patch:
+      summary: Partial update product (RFC 7396 merge patch or RFC 6902 json patch)
+      operationId: patchProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+          application/merge-patch+json:
+            schema:
+              type: object
+          application/json-patch+json:
+            schema:
+              type: array
+              items:
+                type: object
+                required: [op, path]
+                properties:
+                  op:
+                    type: string
+                    enum: [add, remove, replace, move, copy, test]
+                  path:
+                    type: string
+                  value: {}
+      responses:
+        "200":
+          description: Product patched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Product not found
+        "422":
+          description: Patch test operation failure
+    delete:
+      summary: Delete product
+      operationId: deleteProduct
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Product deleted
+        "404":
+          description: Product not found
+components:
+  schemas:
+    Product:
+      type: object
+      required:
+        - productId
+        - name
+        - price
+        - sku
+      properties:
+        productId:
+          type: integer
+          example: 1001
+        name:
+          type: string
+          example: "Pro Gaming Laptop"
+        sku:
+          type: string
+          example: "LAP-PRO-01"
+          x-unique: true
+          x-index: true
+        category:
+          type: string
+          example: "electronics"
+          default: "general"
+        price:
+          type: number
+          example: 1299.99
+        inStock:
+          type: boolean
+          default: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    NewProduct:
+      type: object
+      x-unique-together:
+        - ["name", "category"]
+      required:
+        - name
+        - price
+        - sku
+      properties:
+        productId:
+          type: integer
+        name:
+          type: string
+          example: "Wireless Mechanical Keyboard"
+        sku:
+          type: string
+          example: "KB-MECH-02"
+          x-unique: true
+          x-index: true
+        category:
+          type: string
+          example: "peripherals"
+          default: "general"
+        price:
+          type: number
+          example: 149.50
+        inStock:
+          type: boolean
+          default: true

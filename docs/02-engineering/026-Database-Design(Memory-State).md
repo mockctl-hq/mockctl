@@ -4,7 +4,7 @@
 >
 > **Document ID:** PKS-026
 >
-> **Version:** 1.0
+> **Version:** 1.1
 >
 > **Status:** Approved
 >
@@ -14,7 +14,7 @@
 >
 > **Created:** 2026-08-15
 >
-> **Last Updated:** 2026-08-16
+> **Last Updated:** 2026-12-27
 >
 > **Category:** Engineering
 >
@@ -54,6 +54,8 @@ This document covers:
 - SystemStore implementation edge-cases (Read-Only Locking, Migrations, Cleanup).
 
 This document does not cover the physical file structures of the `.mockctl` workspace, which are handled by the Storage Component (PKS-024).
+
+**Mode scope:** §§1.2, 8, 9 and 10 (SystemStore: bbolt buckets, `metadata_bucket`/`db_version` migration, telemetry TTL/compaction) govern the daemon/desktop persistent store. Headless `serve` mode never instantiates SystemStore — it uses only the §1.1 in-memory StateStore — so those clauses do not apply to headless serve. This clarifies scope only; it does not cancel the SystemStore implementation gaps, which remain daemon-scope work.
 
 ---
 
@@ -312,6 +314,7 @@ Furthermore, by establishing strict rules for database migrations, file locking,
 | Version | Date | Description |
 |----------|------------|----------------------------------------------|
 | 1.0 | 2026-08-16 | Initial approved release (Added Hybrid Storage Architecture) |
+| 1.1 | 2026-12-27 | IMP-009 Step-2.5 solidification: mode-scope clarification (SystemStore clauses = daemon scope; headless serve uses §1.1 StateStore only) |
 
 ---
 
@@ -338,7 +341,7 @@ Furthermore, by establishing strict rules for database migrations, file locking,
 
 **Document Status:** ✅ Approved
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Review Status:** Completed
 

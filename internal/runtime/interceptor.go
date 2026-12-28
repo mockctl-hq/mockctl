@@ -18,13 +18,16 @@ type teeReadCloser struct {
 }
 
 func (t *teeReadCloser) Read(p []byte) (n int, err error) {
+	if t.original == nil {
+		return 0, io.EOF
+	}
 	if t.closed.Load() {
 		// Bypass buffer injection once closed to prevent memory corruption
 		return t.original.Read(p)
 	}
 
 	n, err = t.original.Read(p)
-	if n > 0 {
+	if n > 0 && t.buffer != nil && t.buffer.Buffer != nil {
 		t.read += int64(n)
 		if t.buffer.Buffer.Len() < int(t.limit) {
 			// Only write up to the limit
@@ -42,6 +45,9 @@ func (t *teeReadCloser) Read(p []byte) (n int, err error) {
 func (t *teeReadCloser) Close() error {
 	// CRITICAL: MUST NOT decrement the RefCountedBuffer here!
 	// If a mock handler closes early, the middleware still needs it.
+	if t.original == nil {
+		return nil
+	}
 	return t.original.Close()
 }
 
@@ -119,8 +125,10 @@ func (w *interceptorResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error
 		return nil, nil, http.ErrNotSupported
 	}
 
-	// CRITICAL: Flush pending bytes before returning TCP control
-	w.Flush()
+	// Flush pending bytes only when response headers/body have already been emitted
+	if w.wroteHeader {
+		w.Flush()
+	}
 
 	conn, rw, err := h.Hijack()
 	if err == nil {

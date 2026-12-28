@@ -4,7 +4,7 @@
 >
 > **Document ID:** PKS-028
 >
-> **Version:** 1.0
+> **Version:** 1.1
 >
 > **Status:** Approved
 >
@@ -14,7 +14,7 @@
 >
 > **Created:** 2026-08-16
 >
-> **Last Updated:** 2026-08-16
+> **Last Updated:** 2026-12-27
 >
 > **Category:** Engineering
 >
@@ -221,6 +221,7 @@ Mock:ctl relies heavily on structured logging for observability.
 # ⚙️ 7. Configuration & Environment Injection
 
 - **No Deep `os.Getenv`:** Business logic and internal packages (`internal/runtime`, `internal/storage`) MUST NEVER call `os.Getenv()` or parse flags.
+- **Configuration Edge (definition):** The edge is `cmd/` entrypoints plus serve bootstrap option-resolution (`ServeOptions` construction in `internal/app`). Request-handling/business logic — including per-request environment reads inside handlers — MUST NOT call `os.Getenv()`; resolved values are passed in via explicit options structs.
 - **Constructor Injection:** All configurations must be resolved at the edge (`main.go` or `cmd/`) and passed into components via explicit structs (e.g., `config.RuntimeConfig`).
 
 ---
@@ -231,7 +232,7 @@ Mock:ctl handles APIs, meaning JSON serialization must be highly predictable.
 
 - **Naming Convention:** All JSON struct tags must use `snake_case` (e.g., `json:"chaos_level"`).
 - **Optional Fields:** For fields that can be empty/null, use pointers and the `omitempty` tag (e.g., `Description *string json:"description,omitempty"`). This prevents Go's zero-values from accidentally polluting API responses.
-- **Timestamps:** All `time.Time` fields MUST be serialized in ISO 8601 / RFC3339 format (e.g., `2026-08-16T15:04:05Z`). Never use Unix epoch integers for JSON API boundaries.
+- **Timestamps:** All `time.Time` fields MUST be serialized in ISO 8601 / RFC3339 format (e.g., `2026-08-16T15:04:05Z`). Never use Unix epoch integers for JSON API boundaries. **Exception:** Unix-epoch integers are permitted only where an external RFC mandates NumericDate values — the JWT/OAuth fields `exp`, `iat`, `nbf` (RFC 7519 / RFC 7662). No other JSON API field may use epoch integers. (`expires_in` is a duration, not a timestamp, and is unaffected.) (EDL-060)
 
 ---
 
@@ -318,6 +319,7 @@ By adhering strictly to these coding standards, the engineering team guarantees 
 | Version | Date | Description |
 |----------|------------|----------------------------------------------|
 | 1.0 | 2026-08-16 | Approved |
+| 1.1 | 2026-12-27 | IMP-009 Step-2.5 solidification: §7 configuration-edge definition; §8 NumericDate exception for `exp`/`iat`/`nbf` (EDL-060) |
 
 ---
 
@@ -339,7 +341,7 @@ By adhering strictly to these coding standards, the engineering team guarantees 
 
 **Document Status:** ✅ Approved
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Review Status:** ✅ Reviewed & Approved
 

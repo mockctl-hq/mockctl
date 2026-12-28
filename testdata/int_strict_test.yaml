@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: Integer Strictness Test API
+  version: 1.0.0
+paths:
+  /numbers:
+    post:
+      summary: Test integer bounds
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [count, code32]
+              properties:
+                count:
+                  type: integer
+                code32:
+                  type: integer
+                  format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "accepted"

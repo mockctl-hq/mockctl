@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: Extended Formats Test API
+  version: 1.0.0
+paths:
+  /formats:
+    post:
+      summary: Validate extended formats
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ttl, callbackUrl]
+              properties:
+                ttl:
+                  type: string
+                  format: duration
+                callbackUrl:
+                  type: string
+                  format: uri-reference
+      responses:
+        "200":
+          description: Formats valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true

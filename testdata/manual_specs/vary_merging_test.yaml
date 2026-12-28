@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Vary Merging Test
+  version: 1.0.0
+paths:
+  /api/v1/cached/resource:
+    get:
+      summary: Cached resource
+      responses:
+        '200':
+          description: OK
+          headers:
+            Vary:
+              schema:
+                type: string
+              example: "Accept, X-API-Version, X-Tenant-ID"
+            Cache-Control:
+              schema:
+                type: string
+              example: "public, max-age=3600"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Cached payload"

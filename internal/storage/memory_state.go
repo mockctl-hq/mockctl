@@ -2,6 +2,8 @@ package storage
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,26 +15,83 @@ const maxDocsPerCollection = 10000
 
 // MemoryStateStore implements shared.StateStore with an ephemeral, thread-safe map.
 type MemoryStateStore struct {
-	mu    sync.RWMutex
-	store map[string]map[string]map[string]any
+	mu            sync.RWMutex
+	store         map[string]map[string]map[string]any
+	maxRecords    int
+	indexes       map[string]map[string]map[string][]string
+	indexedFields map[string]map[string]bool
 }
 
 // NewMemoryStateStore initializes an empty state store.
 func NewMemoryStateStore() *MemoryStateStore {
 	return &MemoryStateStore{
-		store: make(map[string]map[string]map[string]any),
+		store:         make(map[string]map[string]map[string]any),
+		maxRecords:    10000,
+		indexes:       make(map[string]map[string]map[string][]string),
+		indexedFields: make(map[string]map[string]bool),
 	}
+}
+
+// SetMaxRecords sets the capacity bound per collection (RFC 6.225). 0 = unlimited.
+func (m *MemoryStateStore) SetMaxRecords(max int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if max <= 0 {
+		m.maxRecords = -1
+		return
+	}
+	m.maxRecords = max
+}
+
+// MaxRecords returns the collection capacity limit (0 indicates unlimited).
+func (m *MemoryStateStore) MaxRecords() int {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.maxRecords < 0 {
+		return 0
+	}
+	if m.maxRecords == 0 {
+		return maxDocsPerCollection
+	}
+	return m.maxRecords
+}
+
+func (m *MemoryStateStore) resolveCollection(ctx context.Context, collection string) string {
+	key := collection
+	if sess := shared.SessionFromContext(ctx); sess != "" {
+		key = "__sess:" + sess + ":" + collection
+	}
+	if _, ok := m.store[key]; ok {
+		return key
+	}
+	if strings.Contains(collection, "/") {
+		parts := strings.Split(collection, "/")
+		lastSeg := parts[len(parts)-1]
+		lastSegKey := lastSeg
+		if sess := shared.SessionFromContext(ctx); sess != "" {
+			lastSegKey = "__sess:" + sess + ":" + lastSeg
+		}
+		if _, ok := m.store[lastSegKey]; ok {
+			return lastSegKey
+		}
+	}
+	return key
 }
 
 func (m *MemoryStateStore) Insert(ctx context.Context, collection string, id string, payload map[string]any) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if m.store[collection] == nil {
-		m.store[collection] = make(map[string]map[string]any)
+	cKey := m.resolveCollection(ctx, collection)
+	if m.store[cKey] == nil {
+		m.store[cKey] = make(map[string]map[string]any)
 	}
 
-	if len(m.store[collection]) >= maxDocsPerCollection {
+	limit := m.maxRecords
+	if limit == 0 {
+		limit = maxDocsPerCollection
+	}
+	if limit > 0 && len(m.store[cKey]) >= limit {
 		return shared.ErrLimitReached
 	}
 
@@ -44,12 +103,20 @@ func (m *MemoryStateStore) Insert(ctx context.Context, collection string, id str
 			id = uuid.NewString()
 			payload["id"] = id
 		}
+	} else {
+		payload["id"] = id
 	}
 
-	payload["createdAt"] = time.Now().UTC().Format(time.RFC3339)
-	payload["updatedAt"] = payload["createdAt"]
+	if _, exists := m.store[cKey][id]; exists {
+		return shared.ErrAlreadyExists
+	}
 
-	m.store[collection][id] = payload
+	cloned := DeepCloneDoc(payload)
+	cloned["createdAt"] = time.Now().UTC().Format(time.RFC3339)
+	cloned["updatedAt"] = cloned["createdAt"]
+
+	m.store[cKey][id] = cloned
+	m.indexOnInsert(cKey, id, cloned)
 	return nil
 }
 
@@ -57,147 +124,68 @@ func (m *MemoryStateStore) Get(ctx context.Context, collection string, id string
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	coll, exists := m.store[collection]
+	cKey := m.resolveCollection(ctx, collection)
+	coll, exists := m.store[cKey]
 	if !exists {
 		return nil, shared.ErrNotFound
 	}
 
-	doc, exists := coll[id]
+	actualKey, exists := MatchEntityKey(coll, id)
 	if !exists {
 		return nil, shared.ErrNotFound
 	}
 
-	return doc, nil
+	return DeepCloneDoc(coll[actualKey]), nil
 }
 
 func (m *MemoryStateStore) List(ctx context.Context, collection string) ([]map[string]any, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	coll, exists := m.store[collection]
+	cKey := m.resolveCollection(ctx, collection)
+	coll, exists := m.store[cKey]
 	if !exists {
 		return nil, shared.ErrNotFound
 	}
 
-	var results []map[string]any
-	for _, doc := range coll {
-		results = append(results, doc)
+	// Deterministic ordering: map iteration is random in Go, which made
+	// collection responses (and their ETags) unstable across identical GETs.
+	keys := make([]string, 0, len(coll))
+	for k := range coll {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	results := make([]map[string]any, 0, len(coll))
+	for _, k := range keys {
+		results = append(results, DeepCloneDoc(coll[k]))
 	}
 
 	return results, nil
-}
-
-func (m *MemoryStateStore) Update(ctx context.Context, collection string, id string, payload map[string]any) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	coll, exists := m.store[collection]
-	if !exists {
-		return shared.ErrNotFound
-	}
-
-	if _, exists := coll[id]; !exists {
-		return shared.ErrNotFound
-	}
-
-	// Preserve createdAt if it exists in the old doc
-	if oldDoc, ok := coll[id]; ok {
-		if createdAt, ok := oldDoc["createdAt"]; ok {
-			payload["createdAt"] = createdAt
-		}
-	}
-
-	payload["updatedAt"] = time.Now().UTC().Format(time.RFC3339)
-	payload["id"] = id
-
-	m.store[collection][id] = payload
-	return nil
-}
-
-func (m *MemoryStateStore) Patch(ctx context.Context, collection string, id string, partial map[string]any) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	coll, exists := m.store[collection]
-	if !exists {
-		return shared.ErrNotFound
-	}
-
-	existing, exists := coll[id]
-	if !exists {
-		return shared.ErrNotFound
-	}
-
-	merged := deepMerge(existing, partial)
-	merged["updatedAt"] = time.Now().UTC().Format(time.RFC3339)
-
-	m.store[collection][id] = merged
-	return nil
-}
-
-func (m *MemoryStateStore) Delete(ctx context.Context, collection string, id string) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	coll, exists := m.store[collection]
-	if !exists {
-		return shared.ErrNotFound
-	}
-
-	if _, exists := coll[id]; !exists {
-		return shared.ErrNotFound
-	}
-
-	delete(coll, id)
-	return nil
 }
 
 func (m *MemoryStateStore) Reset(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if sess := shared.SessionFromContext(ctx); sess != "" {
+		prefix := "__sess:" + sess + ":"
+		for k := range m.store {
+			if strings.HasPrefix(k, prefix) {
+				delete(m.store, k)
+			}
+		}
+		return nil
+	}
+
 	m.store = make(map[string]map[string]map[string]any)
+	m.indexes = make(map[string]map[string]map[string][]string)
 	return nil
 }
 
-// GetSnapshot returns a full snapshot of the memory store for the State Inspector overlay.
-func (m *MemoryStateStore) GetSnapshot() map[string]map[string]map[string]any {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-
-	// Deep copy to prevent race conditions during UI traversal
-	snapshot := make(map[string]map[string]map[string]any)
-	for coll, docs := range m.store {
-		snapshot[coll] = make(map[string]map[string]any)
-		for id, doc := range docs {
-			snapshot[coll][id] = make(map[string]any)
-			for k, v := range doc {
-				snapshot[coll][id][k] = v
-			}
-		}
-	}
-	return snapshot
-}
-
-// deepMerge recursively merges src map into dst map.
-func deepMerge(dst, src map[string]any) map[string]any {
-	out := make(map[string]any)
-	for k, v := range dst {
-		out[k] = v
-	}
-
-	for k, vSrc := range src {
-		if vDst, ok := out[k]; ok {
-			// If both are maps, recursively merge them
-			mapDst, okDst := vDst.(map[string]any)
-			mapSrc, okSrc := vSrc.(map[string]any)
-			if okDst && okSrc {
-				out[k] = deepMerge(mapDst, mapSrc)
-				continue
-			}
-		}
-		// Otherwise overwrite with src value
-		out[k] = vSrc
-	}
-	return out
+// ResetCollectionWithContext clears documents in a single collection respecting tenant session.
+func (m *MemoryStateStore) ResetCollectionWithContext(ctx context.Context, collection string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.store, m.resolveCollection(ctx, collection))
 }

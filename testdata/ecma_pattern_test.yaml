@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: ECMA Pattern Test API
+  version: 1.0.0
+paths:
+  /passwords:
+    post:
+      summary: Validate password complexity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)[a-zA-Z\\d]{8,}$"
+      responses:
+        "200":
+          description: Password valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true

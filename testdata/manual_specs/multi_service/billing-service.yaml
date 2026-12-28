@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: Billing Service
+  version: 1.0.0
+servers:
+  - url: /billing/v1
+paths:
+  /invoices:
+    get:
+      summary: List invoices
+      operationId: listInvoices
+      tags:
+        - Billing
+      responses:
+        '200':
+          description: Invoices list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    invoiceId:
+                      type: string
+                      example: "inv-1001"
+                    amount:
+                      type: number
+                      example: 99.99

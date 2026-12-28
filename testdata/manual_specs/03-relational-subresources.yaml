@@ -1,0 +1,241 @@
+openapi: 3.0.3
+info:
+  title: Relational Sub-Resources & Referential Integrity API
+  version: 1.0.0
+  description: Specification for testing parent-child foreign keys, scoping guards, cascading deletes, RESTRICT and SET-NULL policies.
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /departments:
+    get:
+      summary: List departments
+      operationId: listDepartments
+      responses:
+        "200":
+          description: List of departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+    post:
+      summary: Create department
+      operationId: createDepartment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDepartment"
+      responses:
+        "201":
+          description: Department created
+          links:
+            GetDepartmentById:
+              operationId: getDepartment
+              parameters:
+                deptId: "$response.body#/deptId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+  /departments/{deptId}:
+    get:
+      summary: Get department by ID
+      operationId: getDepartment
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Department found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+        "404":
+          description: Department not found
+    delete:
+      summary: Delete department (triggers cascade, restrict or set-null based on policy)
+      operationId: deleteDepartment
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: cascade
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: true
+      responses:
+        "204":
+          description: Department deleted
+        "409":
+          description: Deletion restricted by dependent child records
+  /departments/{deptId}/employees:
+    get:
+      summary: List employees scoped to department
+      operationId: listDepartmentEmployees
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employees of this department
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      summary: Create employee auto-bound to department
+      operationId: createDepartmentEmployee
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewEmployee"
+      responses:
+        "201":
+          description: Employee created with deptId foreign key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+  /departments/{deptId}/employees/{empId}:
+    get:
+      summary: Get employee with parent scoping check
+      operationId: getDepartmentEmployee
+      parameters:
+        - name: deptId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: empId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Employee not found or does not belong to this department
+  /users/{userId}/posts/{postId}:
+    get:
+      summary: PKS-026 flat path composite key sub-resource endpoint
+      operationId: getUserPost
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User post found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+        "404":
+          description: Post not found
+components:
+  schemas:
+    Department:
+      type: object
+      x-soft-delete: true
+      required: [deptId, name]
+      properties:
+        deptId:
+          type: integer
+          example: 10
+        name:
+          type: string
+          example: "Engineering"
+        deletedAt:
+          type: string
+          nullable: true
+          example: null
+    NewDepartment:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          example: "Marketing"
+    Employee:
+      type: object
+      x-soft-delete: true
+      required: [empId, name, deptId]
+      properties:
+        empId:
+          type: integer
+          example: 501
+        deptId:
+          type: integer
+          example: 10
+        name:
+          type: string
+          example: "Sarah Connor"
+        role:
+          type: string
+          example: "Lead Architect"
+        deletedAt:
+          type: string
+          nullable: true
+          example: null
+    NewEmployee:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          example: "John Doe"
+        role:
+          type: string
+          example: "Senior Developer"
+    Post:
+      type: object
+      required: [postId, userId, title]
+      properties:
+        postId:
+          type: string
+          example: "post-101"
+        userId:
+          type: string
+          example: "usr-42"
+        title:
+          type: string
+          example: "Architecting Microservices with Go"
+        content:
+          type: string
+          example: "Deep dive into clean architecture..."

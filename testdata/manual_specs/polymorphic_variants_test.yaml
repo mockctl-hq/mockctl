@@ -1,0 +1,50 @@
+openapi: 3.0.3
+info:
+  title: Polymorphic Variants Test
+  version: 1.0.0
+paths:
+  /api/v1/payment/methods:
+    get:
+      summary: Get payment method
+      responses:
+        '200':
+          description: Payment method details
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CreditCard'
+                  - $ref: '#/components/schemas/PayPal'
+                  - $ref: '#/components/schemas/BankTransfer'
+components:
+  schemas:
+    CreditCard:
+      type: object
+      properties:
+        paymentType:
+          type: string
+          example: "CreditCard"
+        cardNumber:
+          type: string
+          example: "4111-2222-3333-4444"
+        cardHolder:
+          type: string
+          example: "Alice Smith"
+    PayPal:
+      type: object
+      properties:
+        paymentType:
+          type: string
+          example: "PayPal"
+        email:
+          type: string
+          example: "alice@paypal.example"
+    BankTransfer:
+      type: object
+      properties:
+        paymentType:
+          type: string
+          example: "BankTransfer"
+        iban:
+          type: string
+          example: "DE89370400440532013000"

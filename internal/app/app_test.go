@@ -87,6 +87,7 @@ func (m *MockLogger) Debug(msg string, args ...any)            {}
 func (m *MockLogger) Warn(msg string, args ...any)             {}
 
 func TestApp_Initialization(t *testing.T) {
+	t.Parallel()
 	app := &App{
 		systemStore: NewMockSystemStore(),
 		logger:      &MockLogger{},
@@ -97,6 +98,7 @@ func TestApp_Initialization(t *testing.T) {
 }
 
 func TestApp_SettingsPersistence(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	app := &App{
 		systemStore: NewMockSystemStore(),
@@ -128,6 +130,7 @@ func TestApp_SettingsPersistence(t *testing.T) {
 }
 
 func TestApp_GlobalCORS(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	app := &App{
 		systemStore: NewMockSystemStore(),
@@ -169,6 +172,7 @@ func TestApp_GlobalCORS(t *testing.T) {
 }
 
 func TestApp_StrictValidation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	app := &App{
 		systemStore: NewMockSystemStore(),

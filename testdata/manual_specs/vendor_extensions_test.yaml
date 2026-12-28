@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Vendor Extensions Test
+  version: 1.0.0
+paths:
+  /api/v1/reports/export:
+    post:
+      summary: Export report
+      operationId: exportReport
+      x-mock-delay: 150ms
+      x-mock-status: 202
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                    example: "job-export-999"
+                  status:
+                    type: string
+                    example: "QUEUED"
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "COMPLETED"

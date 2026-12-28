@@ -12,11 +12,11 @@ import (
 
 const maxTelemetryBodySize = 1 * 1024 * 1024 // 1MB
 
-// correlationCounter ensures unique UUID-like correlation IDs for requests
-var correlationCounter atomic.Int64
-
 // TelemetryMiddleware generates real-time HTTP events and pushes them to the EventBroker.
 func TelemetryMiddleware(broker EventPublisher, projectName string) func(http.Handler) http.Handler {
+	// Per-instance correlation counter (Batch 4): each engine's middleware
+	// closure owns its sequence, instead of one process-global counter.
+	var correlationCounter atomic.Int64
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			startTime := time.Now()
@@ -41,8 +41,13 @@ func TelemetryMiddleware(broker EventPublisher, projectName string) func(http.Ha
 				RequestSizeBytes: r.ContentLength,
 			}
 
-			// Immediately publish 'request_started' to prevent Slow-Reader Invisibility
-			publishEvent(broker, baseEvent)
+			// Immediately publish 'request_started' to prevent Slow-Reader Invisibility.
+			// Publish a snapshot: the broker decrefs the event asynchronously, and
+			// baseEvent later owns the request/response body buffers. Sharing the
+			// pointer would let the started event release those buffers early and
+			// hand them back to the pool while still in use.
+			startedEvent := *baseEvent
+			publishEvent(broker, &startedEvent)
 
 			// Setup Tee-Reader for Request Body
 			reqBuffer := AcquireTelemetryBuffer()
@@ -51,6 +56,9 @@ func TelemetryMiddleware(broker EventPublisher, projectName string) func(http.Ha
 			// Transfer ownership of ref to event
 			baseEvent.RequestBody = reqBuffer
 
+			if r.Body == nil {
+				r.Body = http.NoBody
+			}
 			customReadCloser := &teeReadCloser{
 				original: r.Body,
 				buffer:   reqBuffer,

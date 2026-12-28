@@ -3,6 +3,7 @@ package runtime
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -47,6 +48,11 @@ func TestAdminRoutes_Middleware(t *testing.T) {
 	server.router.ServeHTTP(w, req)
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("Expected 401 Unauthorized for invalid token, got %d", w.Code)
+	}
+	// Regression (V2-028-09): the 401 body must leak neither the submitted
+	// nor the expected admin token.
+	if body := w.Body.String(); strings.Contains(body, "invalid-token") || strings.Contains(body, "valid-token") {
+		t.Errorf("401 response leaked admin token value(s): %s", body)
 	}
 
 	// Test 4: Valid Token

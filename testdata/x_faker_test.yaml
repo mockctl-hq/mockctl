@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: x-faker Vendor Extension Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8204/api/v1
+paths:
+  /contact:
+    get:
+      summary: Get synthesized domain contact
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contactNumber, userAvatar, companyName, creditCard]
+                properties:
+                  contactNumber:
+                    type: string
+                    x-faker: "phone.number"
+                  userAvatar:
+                    type: string
+                    x-faker: "internet.avatar"
+                  companyName:
+                    type: string
+                    x-faker: "company.name"
+                  creditCard:
+                    type: string
+                    x-faker: "finance.creditCardNumber"

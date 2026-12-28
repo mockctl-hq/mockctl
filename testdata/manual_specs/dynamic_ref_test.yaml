@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: Dynamic JSON Schema References API
+  version: 1.0.0
+$defs:
+  treeNode:
+    $dynamicAnchor: node
+    type: object
+    required:
+      - id
+      - label
+    properties:
+      id:
+        type: string
+        example: "root-1"
+      label:
+        type: string
+        example: "Root Folder"
+      children:
+        type: array
+        items:
+          $dynamicRef: "#node"
+paths:
+  /api/v1/tree:
+    get:
+      summary: Get recursive tree structure
+      responses:
+        "200":
+          description: Recursive dynamic schema response
+          content:
+            application/json:
+              schema:
+                $dynamicRef: "#node"
+    post:
+      summary: Validate recursive tree payload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $dynamicRef: "#node"
+      responses:
+        "201":
+          description: Tree node accepted
+          content:
+            application/json:
+              schema:
+                $dynamicRef: "#node"

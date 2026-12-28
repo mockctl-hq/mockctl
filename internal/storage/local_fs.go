@@ -20,8 +20,12 @@ func NewLocalFileSystem() *LocalFileSystem {
 
 // ReadFile reads the named file and returns the contents.
 func (fs *LocalFileSystem) ReadFile(name string) ([]byte, error) {
+	clean := filepath.Clean(name)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		clean = resolved
+	}
 	// #nosec G304 -- LocalFileSystem wraps disk access for application core
-	return os.ReadFile(filepath.Clean(name))
+	return os.ReadFile(clean)
 }
 
 // WriteFile writes data to a file named by filename.

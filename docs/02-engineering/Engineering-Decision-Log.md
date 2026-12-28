@@ -1953,6 +1953,127 @@ Mock:ctl shall mandate the use of the Charmbracelet ecosystem for all TUI compon
 
 ---
 
+## EDL-058 — Admin API Access Policy (Secure-by-Default + Explicit Remote Opt-In)
+
+**Decision:**
+Non-loopback admin access is denied by default (403, even with a valid token); remote access requires explicit operator opt-in plus a valid token (401 on missing/invalid). Headless serve: loopback GET needs no token, mutating requests always require one. Daemon mode stays stricter (external always 403; token on all HTTP admin incl. loopback). Health (`/__mockctl/health`) is an unauthenticated carve-out returning exactly `{"status":"ok"}`. Status mapping: 401 = authentication failed, 403 = binding/policy denied.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Amends PKS-027 §§5.1, 5.2 and 6.1 (v1.1). Records decision D1 of the IMP-009 PKS-compliance audit (Step 2, 2026-12-27).
+
+**Reason:**
+- Secure by default: merely binding `0.0.0.0` to share mock endpoints on a LAN must not expose the admin surface.
+- Preserves legitimate remote/headless use (CI/CD, curl) as an explicit, aware opt-in rather than silent exposure.
+- Serve guards ephemeral mock state, while the daemon guards persistent SystemStore/license assets — hence the mode split.
+- A specific unauthenticated health carve-out (§6.1) takes precedence over the general binding rule so Docker/Kubernetes probes keep working.
+
+**Replacement Risk:** Medium (supersedes literal PKS-027 §§5.1/5.2 readings; serve auth behavior changes at code-fix time).
+
+---
+
+## EDL-059 — Test Doubles: Manual Fakes by Default, Generated Mocks Case-by-Case
+
+**Decision:**
+Manual fakes are the default test-double strategy. Generated mocks (`moq`/`gomock`) are allowed only when (i) interaction verification (occurrence/order/arguments/count) is required and cannot be expressed through a fake, or (ii) the interface is large/complex enough that a hand-written fake would duplicate production logic. The applicable criterion must be recorded when a generated mock is used.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Amends PKS-024 §Testing & Mocking Contracts rule 3 (v1.1); reaffirms EDL-029, PKS-029 §3.1 and PKS-028 §4.2. Records decision D2 of the IMP-009 PKS-compliance audit (Step 2, 2026-12-27).
+
+**Reason:**
+- Existing manual fakes (e.g. map-backed `fakeStateStore`, frozen `fakeClock`) already satisfy isolation testing without a mocking dependency.
+- Blanket generated mocks for all critical interfaces would be dead weight where no test verifies interactions, and would contradict the EDL-029 manual-fake preference.
+- The two criteria keep an escape hatch for genuine interaction tests and oversized interfaces.
+
+**Replacement Risk:** Low (supersedes the blanket generated-mock mandate in PKS-024 §238).
+
+---
+
+## EDL-060 — NumericDate (Unix Epoch) Exception for RFC-Mandated Fields
+
+**Decision:**
+PKS-028 §8's ban on Unix-epoch integers at JSON boundaries gains one narrow exception: RFC-mandated NumericDate fields `exp`, `iat`, `nbf` (RFC 7519 / RFC 7662) may carry epoch integers. All other timestamps remain ISO 8601/RFC3339 strings. `expires_in` is a duration, not a timestamp, and is unaffected.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Amends PKS-028 §8 (v1.1). Records decision D3 of the IMP-009 PKS-compliance audit (Step 2, 2026-12-27).
+
+**Reason:**
+- The mock must speak the protocol it simulates: real OAuth/JWT clients parse `exp`/`iat` as NumericDate integers; ISO strings would break interop.
+- The whitelist is closed (three field names) so the general RFC3339 rule stays intact everywhere else.
+- No code change was required — the conflict was between two standards, resolved by documenting the exception.
+
+**Replacement Risk:** Low (narrow, enumerated exception).
+
+---
+
+## EDL-061 — Admin Media-Type Exceptions & Namespaced Probe Endpoints
+
+**Decision:**
+PKS-027 §2's JSON-only rule gains explicit endpoint exceptions: docs viewer (`text/html`), Prometheus metrics (`text/plain`, JSON via Accept), raw spec download (original format). Probe endpoints exist only inside the reserved namespace (`/__mockctl/health[/live|/ready]`); bare aliases (`/healthz`, `/readyz`, `/health/live`, `/health/ready`, `/health`) are not admin endpoints and are removed at code-fix time, with PKS-030 health paths aligned to `/__mockctl/health`.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Amends PKS-027 §§1, 2, 6.1 (v1.1) and PKS-030 §§4.3/4.5 (v1.1). Records decision D4 of the IMP-009 PKS-compliance audit (Step 2, 2026-12-27).
+
+**Reason:**
+- Removing the docs UI, Prometheus text format, or raw spec download would break established user-facing IMP-009 features (viewer, scraping, spec download in scripts/CI).
+- Bare probe aliases outside the namespace silently shadow user-spec routes (e.g. a spec-defined `GET /healthz` never reaches the mock engine) — exactly what namespace isolation exists to prevent.
+- Namespaced probe equivalents already exist and probe paths are configurable in Docker/Kubernetes, so removal cost is a documented path change.
+
+**Replacement Risk:** Medium (bare-alias removal is a user-visible path change requiring a migration note).
+
+---
+
+## EDL-062 — OAuth RFC Protocol Exemption & Mirror Paths as Mock Surface
+
+**Decision:**
+Endpoints implementing an external RFC protocol (OAuth token RFC 6749, introspection RFC 7662) are exempt from the PKS-027 §2 success/error envelope and return protocol-native shapes/errors (still `application/json`). Spec-defined OAuth mirror paths are mock surface — admin-token rules do not apply to them; internal `/__mockctl/oauth/*` endpoints remain admin namespace under EDL-058.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Amends PKS-027 §2 (exception 6) and adds the OAuth Mirror Paths note (v1.1). Records decision D5 of the IMP-009 PKS-compliance audit (Step 2, 2026-12-27).
+
+**Reason:**
+- A mock auth server must be parseable by real OAuth client libraries, which expect RFC field layouts at the top level; enveloping would break OAuth flows under test.
+- The application under test never holds a Mock:ctl admin token, so applying admin auth to mirror paths would make spec-defined OAuth flows untestable.
+- Uniformity is preserved where it belongs: genuinely Mock:ctl-admin endpoints keep the envelope.
+
+**Replacement Risk:** Medium (envelope uniformity exception; mirror-path auth/routing separation lands at code-fix time under audit finding V4-027-01).
+
+---
+
+## EDL-063 — Mode Scope: Daemon vs Headless Serve Endpoint Applicability
+
+**Decision:**
+PKS-027 §6 endpoints are mode-scoped. Daemon mode (internal TUI/testing harness) owns multi-project hosting and SystemStore-backed system endpoints. Headless serve mode (user-facing, single-spec) implements only its flat equivalents (health, events, state/reset, chaos, overrides) and MUST NOT gain project CRUD or `system/*` endpoints. Missing daemon items (`status`, state export, `system/*`) are daemon backlog, not serve compliance gaps.
+
+**Status:**
+✅ Approved
+
+**Statement:**
+Adds PKS-027 §6.0 Mode Applicability (v1.2). Records the resolution of audit finding V2-027-12 (IMP-009 compliance audit Step 3, 2026-12-28) as a documentation scope clarification with no serve code change.
+
+**Reason:**
+- Serve loads one OpenAPI document; a project registry/name routing has no meaning there, and SystemStore is never instantiated in serve mode.
+- Keeping daemon (internal testing) and serve (user-facing) surfaces separate prevents scope creep and repeated false audit findings against serve.
+- Flat serve equivalents already cover the single-project needs (state, reset, chaos, overrides) without daemon machinery.
+
+**Replacement Risk:** Low (documentation scope clarification; supersedes a literal all-endpoints-in-both-modes reading of §6).
+
+---
+
 ## Document Governance
 
 This Engineering Decision Log is the authoritative record of approved engineering decisions for Mock:ctl.
@@ -1982,7 +2103,7 @@ The Engineering Decision Log is maintained as part of the Project Knowledge Syst
 
 **Status:** Active
 
-**Decision Range:** EDL-001 → EDL-057
+**Decision Range:** EDL-001 → EDL-063
 
 **Authority:** Engineering Decision Log
 

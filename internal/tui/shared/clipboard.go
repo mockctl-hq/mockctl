@@ -31,7 +31,8 @@ func WriteToClipboard(text string) error {
 	}()
 
 	select {
-	case <-done:
+	case err := <-done:
+		_ = err
 		// Since OSC 52 was already emitted, external clipboard failure is non-fatal
 		return nil
 	case <-time.After(300 * time.Millisecond):

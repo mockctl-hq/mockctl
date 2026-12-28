@@ -2,7 +2,7 @@ package runtime
 
 import (
 	"context"
-	"fmt"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -99,7 +99,7 @@ func (s *HTTPServer) mockCorsMiddleware(next http.Handler) http.Handler {
 		} else {
 			w.Header().Set("Access-Control-Allow-Headers", "*")
 		}
-		w.Header().Set("Access-Control-Expose-Headers", "*")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Type, Content-Length, ETag, X-Request-ID")
 		w.Header().Set("Access-Control-Max-Age", "86400")
 
 		if r.Method == http.MethodOptions {
@@ -122,7 +122,7 @@ func (s *HTTPServer) loggerMiddleware(next http.Handler) http.Handler {
 		// #nosec G302 G304 -- reqLogPath is deterministic in ~/.mockctl and uses secure 0600 permissions
 		logFile, err := os.OpenFile(reqLogPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if err == nil {
-			reqLogger = log.New(logFile, "", log.Ldate|log.Ltime)
+			reqLogger = log.New(logFile, "", 0) // structured JSON lines (own timestamp field)
 		}
 	}
 
@@ -131,17 +131,29 @@ func (s *HTTPServer) loggerMiddleware(next http.Handler) http.Handler {
 
 		// Create a sanitized clone of headers for logging
 		sanitizedHeaders := r.Header.Clone()
-		if sanitizedHeaders.Get("Authorization") != "" {
-			sanitizedHeaders.Set("Authorization", "[REDACTED]")
+		for _, hk := range []string{"Authorization", "Cookie", "Set-Cookie", "X-API-Key", "X-Auth-Token"} {
+			if sanitizedHeaders.Get(hk) != "" {
+				sanitizedHeaders.Set(hk, "[REDACTED]")
+			}
 		}
 
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(ww, r)
 
 		if reqLogger != nil {
-			logStr := fmt.Sprintf("HTTP %s %s | status: %d | bytes: %d | %dms",
-				r.Method, r.URL.Path, ww.Status(), ww.BytesWritten(), time.Since(start).Milliseconds())
-			reqLogger.Println(logStr)
+			// Structured JSON request log (PKS-028 §6.1, V8-028-01) instead
+			// of the previous plain-text line format.
+			entry := map[string]any{
+				"timestamp":   start.UTC().Format(time.RFC3339Nano),
+				"method":      r.Method,
+				"path":        r.URL.Path,
+				"status":      ww.Status(),
+				"bytes":       ww.BytesWritten(),
+				"duration_ms": time.Since(start).Milliseconds(),
+			}
+			if b, err := json.Marshal(entry); err == nil {
+				reqLogger.Println(string(b))
+			}
 		}
 	})
 }
