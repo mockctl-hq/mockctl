@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mockctl-hq/mockctl/internal/app"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -41,6 +42,9 @@ func ExecuteContext(ctx context.Context) error {
 
 func init() {
 	cobra.OnInitialize(initConfig)
+	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return app.WrapExitCode(app.ExitFlagError, err)
+	})
 
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.mockctl.yaml)")
 	rootCmd.PersistentFlags().Bool("debug", false, "Enable debug structured logging")

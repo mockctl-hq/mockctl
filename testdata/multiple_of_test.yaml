@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: MultipleOf Test API
+  version: 1.0.0
+paths:
+  /items:
+    post:
+      summary: Validate price multipleOf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price]
+              properties:
+                price:
+                  type: number
+                  multipleOf: 0.01
+      responses:
+        "200":
+          description: Price valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true

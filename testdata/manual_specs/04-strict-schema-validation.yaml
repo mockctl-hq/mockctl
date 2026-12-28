@@ -1,0 +1,789 @@
+openapi: 3.1.0
+info:
+  title: Strict Validation & Polymorphic API
+  version: 1.0.0
+  description: Specification for testing --strict schema enforcement, const, enum, formats, discriminator, and deprecated properties.
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /accounts:
+    post:
+      summary: Create strict account
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Account"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Schema syntax or required constraint failure
+        "422":
+          description: Unprocessable entity in strict mode
+  /accounts/{id}:
+    get:
+      summary: Get account by ID
+      operationId: getAccount
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Account details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    example: 123
+                  status:
+                    type: string
+                    example: "ACTIVE"
+  /anchors/user:
+    get:
+      summary: Get user anchored definition
+      operationId: getUserAnchor
+      responses:
+        "200":
+          description: User anchor resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#UserAnchor"
+  /auth/tokens:
+    post:
+      summary: Validate JWT payload with contentSchema
+      operationId: validateTokenPayload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jwtPayload]
+              properties:
+                jwtPayload:
+                  type: string
+                  contentEncoding: base64
+                  contentMediaType: application/json
+                  contentSchema:
+                    type: object
+                    required: [sub, exp]
+                    properties:
+                      sub:
+                        type: string
+                      exp:
+                        type: integer
+      responses:
+        "200":
+          description: Token payload valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+        "422":
+          description: Content schema validation failure
+  /payments:
+    post:
+      summary: Process polymorphic payment
+      operationId: processPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+      responses:
+        "200":
+          description: Payment processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transactionId:
+                    type: string
+                  status:
+                    type: string
+                    example: "CONFIRMED"
+        "422":
+          description: Discriminator variant mismatch
+  /pets/polymorphic:
+    post:
+      summary: Create polymorphic pet with implicit discriminator mapping
+      operationId: createPetPolymorphic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PetPolymorphic"
+      responses:
+        "201":
+          description: Pet created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    example: "pet-100"
+                  petType:
+                    type: string
+                    example: "Dog"
+  /events/polymorphic:
+    post:
+      summary: Dispatch polymorphic event with fallback
+      operationId: dispatchEventPolymorphic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventPolymorphic"
+      responses:
+        "200":
+          description: Event accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "RECEIVED"
+                  eventType:
+                    type: string
+        "422":
+          description: Discriminator or variant validation failed
+  /header-test:
+    get:
+      summary: Header parameter validation test
+      operationId: testHeaderValidation
+      parameters:
+        - name: X-Count
+          in: header
+          required: true
+          schema:
+            type: integer
+        - name: X-Request-Id
+          in: header
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: X-Tenant-Tier
+          in: header
+          required: false
+          schema:
+            type: string
+            enum:
+              - free
+              - pro
+              - enterprise
+      responses:
+        "200":
+          description: Valid headers received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+  /metadata:
+    post:
+      summary: Object with min/max properties bounds
+      operationId: setMetadata
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 2
+              maxProperties: 4
+              additionalProperties:
+                type: string
+      responses:
+        "200":
+          description: Metadata accepted
+          content:
+            application/json:
+              schema:
+                type: object
+  /events:
+    post:
+      summary: Event dispatch with OpenAPI 3.1 const
+      operationId: dispatchEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventType, source]
+              properties:
+                eventType:
+                  type: string
+                  const: "ORDER_CREATED"
+                source:
+                  type: string
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  eventType:
+                    type: string
+                    const: "ORDER_CREATED"
+                  status:
+                    type: string
+                    example: "QUEUED"
+  /tags:
+    post:
+      summary: Array boundaries and uniqueness
+      operationId: setTags
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tags]
+              properties:
+                tags:
+                  type: array
+                  minItems: 2
+                  maxItems: 4
+                  uniqueItems: true
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: Tags accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tags:
+                    type: array
+                    minItems: 2
+                    maxItems: 4
+                    uniqueItems: true
+                    items:
+                      type: string
+  /checkout:
+    post:
+      summary: Checkout with dependent required fields
+      operationId: checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                credit_card:
+                  type: string
+                billing_address:
+                  type: string
+                cvv:
+                  type: string
+              dependentRequired:
+                credit_card:
+                  - billing_address
+                  - cvv
+      responses:
+        "200":
+          description: Checkout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "SUCCESS"
+  /export:
+    get:
+      summary: Export data with valueless query flags
+      operationId: exportData
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: compress
+          in: query
+          required: false
+          allowEmptyValue: true
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Export successful
+          content:
+            text/csv:
+              schema:
+                type: string
+                example: "id,name,role\n1,Alice,admin\n2,Bob,editor"
+  /profiles:
+    post:
+      summary: User profile with encoded/media content
+      operationId: createProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  contentEncoding: base64
+                metadata:
+                  type: string
+                  contentMediaType: application/json
+      responses:
+        "201":
+          description: Profile created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  avatar:
+                    type: string
+                    contentEncoding: base64
+                  metadata:
+                    type: string
+                    contentMediaType: application/json
+  /files/{name}.{ext}:
+    get:
+      summary: Retrieve file by name and extension
+      operationId: getFile
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: ext
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: File metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fileName:
+                    type: string
+                    example: "document"
+                  fileExtension:
+                    type: string
+                    example: "pdf"
+  /geo/points:
+    post:
+      summary: Positional coordinate tuple
+      operationId: createPoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [coordinates]
+              properties:
+                coordinates:
+                  type: array
+                  items: {}
+                  prefixItems:
+                    - type: number
+                      minimum: -90
+                      maximum: 90
+                    - type: number
+                      minimum: -180
+                      maximum: 180
+                    - type: string
+      responses:
+        "201":
+          description: Point created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coordinates:
+                    type: array
+                    items: {}
+                    prefixItems:
+                      - type: number
+                      - type: number
+                      - type: string
+  /dispatch:
+    post:
+      summary: Dispatch order with oneOf union
+      operationId: dispatchOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [cardToken]
+                  additionalProperties: false
+                  properties:
+                    cardToken:
+                      type: string
+                - type: object
+                  required: [bankAccount]
+                  additionalProperties: false
+                  properties:
+                    bankAccount:
+                      type: string
+      responses:
+        "200":
+          description: Order dispatched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "DISPATCHED"
+  /addresses:
+    post:
+      summary: Conditional address schema
+      operationId: validateAddress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                country:
+                  type: string
+                postalCode:
+                  type: string
+                internationalRoutingCode:
+                  type: string
+              if:
+                properties:
+                  country:
+                    const: "US"
+              then:
+                required: ["postalCode"]
+              else:
+                required: ["internationalRoutingCode"]
+      responses:
+        "200":
+          description: Address validated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+  /stream:
+    get:
+      summary: Stream Server-Sent Events
+      operationId: streamEvents
+      responses:
+        "200":
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /strict-records:
+    post:
+      summary: Object with unevaluatedProperties false
+      operationId: createStrictRecord
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+              unevaluatedProperties: false
+      responses:
+        "200":
+          description: Record accepted
+          content:
+            application/json:
+              schema:
+                type: object
+  /custom-headers:
+    post:
+      summary: Object with patternProperties
+      operationId: setCustomHeaders
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              patternProperties:
+                "^x-":
+                  type: string
+      responses:
+        "200":
+          description: Headers accepted
+          content:
+            application/json:
+              schema:
+                type: object
+  /dictionary:
+    post:
+      summary: Dictionary with propertyNames constraint
+      operationId: postDictionary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              propertyNames:
+                pattern: "^[a-z_]+$"
+                minLength: 3
+                maxLength: 20
+      responses:
+        "200":
+          description: Valid dictionary keys
+          content:
+            application/json:
+              schema:
+                type: object
+components:
+  schemas:
+    Account:
+      type: object
+      required:
+        - accountId
+        - email
+        - role
+        - status
+      additionalProperties: false
+      properties:
+        accountId:
+          type: string
+          example: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+        email:
+          type: string
+          format: email
+          example: "alex.dev@corp.example"
+        ipAddress:
+          type: string
+          format: ipv4
+          example: "192.168.1.100"
+        role:
+          type: string
+          enum: [admin, editor, viewer]
+          example: "admin"
+        status:
+          type: integer
+          enum: [0, 1, 2]
+          x-enum-varnames: [PENDING, ACTIVE, SUSPENDED]
+          x-enum-descriptions:
+            - "Account is awaiting verification"
+            - "Account is in good standing"
+            - "Account is suspended due to violations"
+        optionalNote:
+          type: string
+          nullable: true
+          example: "Primary production account"
+        secondaryEmail:
+          type: ["string", "null"]
+          example: "backup@corp.example"
+        legacyToken:
+          type: string
+          deprecated: true
+          description: Deprecated property for testing --reject-deprecated-properties
+        creditCard:
+          type: string
+        billingZip:
+          type: string
+        cvv:
+          type: string
+      dependentSchemas:
+        creditCard:
+          properties:
+            billingZip:
+              type: string
+              pattern: "^[0-9]{5}$"
+            cvv:
+              type: string
+              minLength: 3
+              maxLength: 4
+          required:
+            - billingZip
+            - cvv
+    PaymentRequest:
+      type: object
+      required:
+        - paymentType
+        - amount
+      discriminator:
+        propertyName: paymentType
+        mapping:
+          card: "#/components/schemas/CardPayment"
+          crypto: "#/components/schemas/CryptoPayment"
+      oneOf:
+        - $ref: "#/components/schemas/CardPayment"
+        - $ref: "#/components/schemas/CryptoPayment"
+    CardPayment:
+      type: object
+      required:
+        - paymentType
+        - amount
+        - cardNumber
+        - expiry
+      properties:
+        paymentType:
+          type: string
+          example: "card"
+        amount:
+          type: number
+          minimum: 1.00
+          example: 99.95
+        cardNumber:
+          type: string
+          example: "4111111111111234"
+        expiry:
+          type: string
+          example: "12/28"
+    CryptoPayment:
+      type: object
+      required:
+        - paymentType
+        - amount
+        - walletAddress
+        - network
+      properties:
+        paymentType:
+          type: string
+          example: "crypto"
+        amount:
+          type: number
+          example: 0.05
+        walletAddress:
+          type: string
+          example: "0x71C...8976F"
+        network:
+          type: string
+          enum: [ethereum, polygon, solana]
+          example: "ethereum"
+    PetPolymorphic:
+      type: object
+      required:
+        - petType
+        - name
+      discriminator:
+        propertyName: petType
+        mapping:
+          canine: '#/components/schemas/Dog'
+          feline: 'Cat'
+          reptile: './models/lizard.yaml'
+      oneOf:
+        - $ref: "#/components/schemas/Dog"
+        - $ref: "#/components/schemas/Cat"
+    Dog:
+      type: object
+      required:
+        - petType
+        - name
+        - barkVolume
+      properties:
+        petType:
+          type: string
+        name:
+          type: string
+        barkVolume:
+          type: integer
+    Cat:
+      type: object
+      required:
+        - petType
+        - name
+        - purrSpeed
+      properties:
+        petType:
+          type: string
+        name:
+          type: string
+        purrSpeed:
+          type: integer
+    EventPolymorphic:
+      type: object
+      required:
+        - eventType
+      discriminator:
+        propertyName: eventType
+        mapping:
+          user.created: "#/components/schemas/BaseEvent"
+          user.deleted: "#/components/schemas/BaseEvent"
+          "*": "#/components/schemas/BaseEvent"
+      x-discriminator-default: "BaseEvent"
+      properties:
+        eventType:
+          type: string
+    BaseEvent:
+      type: object
+      required:
+        - eventType
+      properties:
+        eventType:
+          type: string
+
+$defs:
+  UserDef:
+    $anchor: "UserAnchor"
+    type: object
+    properties:
+      id:
+        type: integer
+        example: 42
+      username:
+        type: string
+        example: "anchored_alice"
+    required:
+      - id
+      - username

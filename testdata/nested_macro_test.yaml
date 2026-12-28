@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Nested Body Macro Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8193/api/v1
+paths:
+  /orders:
+    post:
+      summary: Submit order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              examples:
+                orderEcho:
+                  value:
+                    status: "CONFIRMED"
+                    firstItemId: "{{$request.body.order.items[0].id}}"
+                    firstItemIdPointer: "{{$request.body#/order/items/0/id}}"
+                    customerName: "{{$request.body.order.customer.name}}"

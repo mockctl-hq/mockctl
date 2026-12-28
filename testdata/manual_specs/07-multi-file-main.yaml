@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Multi-File & Circular Reference API
+  version: 1.0.0
+  description: Specification demonstrating multi-file relative $ref resolution and circular reference safety.
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /users:
+    get:
+      summary: List users with external schema references
+      operationId: listUsers
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./schemas/user.yaml"
+  /organizations:
+    get:
+      summary: List organizations with circular references
+      operationId: listOrganizations
+      responses:
+        "200":
+          description: Organizations list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./schemas/organization.yaml"

@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Multipart Nested JSON Test API
+  version: 1.0.0
+paths:
+  /documents:
+    post:
+      summary: Upload document with JSON metadata
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [document, metadata]
+              properties:
+                document:
+                  type: string
+                  format: binary
+                metadata:
+                  type: object
+                  required: [title, classification]
+                  properties:
+                    title:
+                      type: string
+                    classification:
+                      type: string
+                      enum: [public, internal, confidential]
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        "201":
+          description: Document uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  document:
+                    type: string
+                  metadata:
+                    type: object

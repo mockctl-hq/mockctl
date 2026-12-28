@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Pattern Mock Generation Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8201/api/v1
+paths:
+  /identity:
+    get:
+      summary: Get synthetic identity
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [licensePlate, customerCode, ssn]
+                properties:
+                  licensePlate:
+                    type: string
+                    pattern: '^[A-Z]{3}-[0-9]{4}$'
+                  customerCode:
+                    type: string
+                    pattern: '^CUST-[0-9]{6}$'
+                  ssn:
+                    type: string
+                    pattern: '^[0-9]{3}-[0-9]{2}-[0-9]{4}$'

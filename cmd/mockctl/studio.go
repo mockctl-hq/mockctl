@@ -29,7 +29,7 @@ var studioCmd = &cobra.Command{
 		logDir := filepath.Join(userHome, ".mockctl")
 		_ = os.MkdirAll(logDir, 0750)
 		logPath := filepath.Join(logDir, "daemon.log")
-		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600) // #nosec G304 -- user-selected log file path
 		if err != nil {
 			return fmt.Errorf("failed to open daemon.log: %w", err)
 		}

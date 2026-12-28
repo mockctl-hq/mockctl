@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"crypto/subtle"
-	"fmt"
 	"net/http"
 	"strings"
 )
@@ -91,7 +90,8 @@ func (s *HTTPServer) adminSecurityMiddleware(next http.Handler) http.Handler {
 
 		// Security Rule (PKS-028): Constant-Time Comparison
 		if subtle.ConstantTimeCompare([]byte(token), []byte(expectedToken)) != 1 {
-			s.sendAdminError(w, "UNAUTHORIZED", fmt.Sprintf("Invalid admin token. Received: '%s', Expected: '%s'", token, expectedToken), http.StatusUnauthorized)
+			// Never echo submitted or expected token values in the response (PKS-028 §11).
+			s.sendAdminError(w, "UNAUTHORIZED", "Invalid admin token", http.StatusUnauthorized)
 			return
 		}
 

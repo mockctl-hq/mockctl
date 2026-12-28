@@ -1,0 +1,14 @@
+type: object
+required:
+  - orgId
+  - name
+properties:
+  orgId:
+    type: integer
+    example: 99
+  name:
+    type: string
+    example: "Acme Corp"
+  domain:
+    type: string
+    example: "acme.example"

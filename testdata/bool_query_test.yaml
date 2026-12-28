@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info:
+  title: Boolean Query Filter Test API
+  version: 1.0.0
+paths:
+  /tasks:
+    get:
+      summary: List tasks
+      parameters:
+        - name: active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "201":
+          description: Created

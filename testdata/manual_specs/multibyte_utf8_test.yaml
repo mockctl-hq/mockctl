@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info:
+  title: Multi-Byte UTF8 Test
+  version: 1.0.0
+paths:
+  /api/v1/greeting:
+    get:
+      summary: International Greeting
+      operationId: getGreeting
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  greeting:
+                    type: string
+                    example: "नमस्ते 🚀 Euro €"

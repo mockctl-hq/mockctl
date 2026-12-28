@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info:
+  title: Relational Embed and Expand Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8203/api/v1
+paths:
+  /posts:
+    get:
+      summary: List posts
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "201":
+          description: Created
+  /posts/{id}:
+    get:
+      summary: Get post by ID
+      responses:
+        "200":
+          description: OK
+  /comments:
+    get:
+      summary: List comments
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create comment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "201":
+          description: Created
+  /comments/{id}:
+    get:
+      summary: Get comment by ID
+      responses:
+        "200":
+          description: OK

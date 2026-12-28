@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: Soft Delete Test API
+  version: 1.0.0
+paths:
+  /articles:
+    get:
+      summary: List articles
+      responses:
+        "200":
+          description: List of articles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Article"
+    post:
+      summary: Create article
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Article"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+  /articles/{id}:
+    get:
+      summary: Get article
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+    delete:
+      summary: Delete article
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /articles/{id}/restore:
+    post:
+      summary: Restore article
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restored article
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+components:
+  schemas:
+    Article:
+      type: object
+      x-soft-delete: true
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true

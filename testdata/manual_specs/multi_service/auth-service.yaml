@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Auth Service
+  version: 1.0.0
+servers:
+  - url: /auth/v1
+paths:
+  /login:
+    post:
+      summary: User login
+      operationId: loginUser
+      tags:
+        - Auth
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    example: "jwt.token.mock"

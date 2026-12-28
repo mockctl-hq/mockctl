@@ -2,8 +2,6 @@ package spec
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,46 +11,17 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// kinSchemaValidator validates JSON request bodies against an openapi3.Schema
-// while keeping kin-openapi types strictly encapsulated inside internal/spec.
-type kinSchemaValidator struct {
-	schema   *openapi3.Schema
-	required bool
-}
-
-func newKinSchemaValidator(schema *openapi3.Schema, required bool) SchemaValidator {
-	return &kinSchemaValidator{
-		schema:   schema,
-		required: required,
-	}
-}
-
-func (v *kinSchemaValidator) ValidateJSON(data []byte) error {
-	trimmed := strings.TrimSpace(string(data))
-	if len(trimmed) == 0 {
-		if v.required {
-			return errors.New("request body is required")
-		}
-		return nil
-	}
-
-	if v.schema == nil {
-		return nil
-	}
-
-	var val any
-	if err := json.Unmarshal([]byte(trimmed), &val); err != nil {
-		return fmt.Errorf("malformed JSON body: %w", err)
-	}
-
-	if err := v.schema.VisitJSON(val); err != nil {
-		return fmt.Errorf("schema validation failed: %w", err)
-	}
-
-	return nil
-}
-
 const maxFileSize = 50 * 1024 * 1024 // 50MB
+
+// ReservedAdminNamespace is the Mock:ctl administrative prefix (PKS-027 §1).
+// User specs must never define routes inside it.
+const ReservedAdminNamespace = "/__mockctl/"
+
+// IsReservedAdminPath reports whether path collides with the reserved
+// Mock:ctl admin namespace (`/__mockctl` itself or anything under it).
+func IsReservedAdminPath(path string) bool {
+	return path == "/__mockctl" || strings.HasPrefix(path, ReservedAdminNamespace)
+}
 
 type OpenAPIParser struct{}
 
@@ -62,6 +31,9 @@ func NewOpenAPIParser() *OpenAPIParser {
 
 func (p *OpenAPIParser) ParseFile(ctx context.Context, path string) (*SpecModel, error) {
 	cleanPath := filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(cleanPath); err == nil {
+		cleanPath = resolved
+	}
 	// Security: YAML Bomb Protection
 	info, err := os.Stat(cleanPath)
 	if err != nil {
@@ -79,7 +51,8 @@ func (p *OpenAPIParser) ParseFile(ctx context.Context, path string) (*SpecModel,
 }
 
 func (p *OpenAPIParser) ParseData(ctx context.Context, data []byte) (*SpecModel, error) {
-
+	rawWebhooks := ExtractWebhooksFromBytes(data)
+	data = PreprocessOpenAPI(data)
 	// Security: SSRF & LFI Prevention
 	loader := openapi3.NewSwaggerLoader()
 	loader.IsExternalRefsAllowed = false
@@ -89,14 +62,32 @@ func (p *OpenAPIParser) ParseData(ctx context.Context, data []byte) (*SpecModel,
 		return nil, fmt.Errorf("failed to parse openapi data: %w", err)
 	}
 
+	model, err := p.ParseDoc(ctx, doc)
+	if err != nil {
+		return nil, err
+	}
+	model.Webhooks = rawWebhooks
+	return model, nil
+}
+
+// ParseDoc builds a SpecModel from an already loaded and validated openapi3.Swagger document.
+func (p *OpenAPIParser) ParseDoc(ctx context.Context, doc *openapi3.Swagger) (*SpecModel, error) {
+	if doc == nil {
+		return nil, fmt.Errorf("nil openapi specification document")
+	}
+
 	// Validate the document
 	if err := doc.Validate(ctx); err != nil {
 		return nil, fmt.Errorf("invalid openapi specification: %w", err)
 	}
 
 	model := &SpecModel{
-		Title:   doc.Info.Title,
-		Version: doc.Info.Version,
+		Title:   "",
+		Version: "",
+	}
+	if doc.Info != nil {
+		model.Title = doc.Info.Title
+		model.Version = doc.Info.Version
 	}
 
 	// Extract base path from global servers
@@ -111,6 +102,7 @@ func (p *OpenAPIParser) ParseData(ctx context.Context, data []byte) (*SpecModel,
 		return nil, err
 	}
 	model.Routes = routes
+	model.OAuthFlows = ExtractOAuthFlowMetadata(doc)
 
 	return model, nil
 }
@@ -121,61 +113,93 @@ func (p *OpenAPIParser) ExtractRoutes(model *SpecModel) ([]RouteDef, error) {
 
 func (p *OpenAPIParser) extractRoutesFromDoc(doc *openapi3.Swagger, globalBasePath string) ([]RouteDef, error) {
 	var routes []RouteDef
+	pathDeletePolicies := make(map[string]string)
+	opIDMap := BuildOperationIDMap(doc, globalBasePath)
+	secSchemes := extractSecuritySchemeTypes(doc)
 
 	for path, pathItem := range doc.Paths {
+		if pathItem == nil {
+			continue
+		}
+		// PKS-027 §1: the /__mockctl/ namespace is reserved for the Admin API.
+		// A user spec route inside it must be rejected at load/startup time so
+		// mock routes can never shadow (or be shadowed by) admin endpoints.
+		if IsReservedAdminPath(path) {
+			return nil, fmt.Errorf("route %q uses the reserved Mock:ctl admin namespace (%s) and cannot be mocked", path, ReservedAdminNamespace)
+		}
 		// Operation-level base path overrides global
 		basePath := globalBasePath
 		if len(pathItem.Servers) > 0 {
 			basePath = extractBasePath(pathItem.Servers[0].URL)
 		}
+		if policy := ExtractDeletePolicy(pathItem.Extensions); policy != "" {
+			pathDeletePolicies[basePath+path] = policy
+		}
 
 		for method, operation := range pathItem.Operations() {
+			if operation == nil {
+				continue
+			}
 			fullPath := basePath + path
 			if operation.Servers != nil && len(*operation.Servers) > 0 {
 				fullPath = extractBasePath((*operation.Servers)[0].URL) + path
 			}
-
-			// Extract RequestBody schema & validator once per operation
-			var reqSchema *NormalizedSchema
-			var reqValidator SchemaValidator
-
-			if operation.RequestBody != nil && operation.RequestBody.Value != nil {
-				reqBody := operation.RequestBody.Value
-				isRequired := reqBody.Required
-
-				var targetSchemaRef *openapi3.SchemaRef
-				if mediaType, ok := reqBody.Content["application/json"]; ok {
-					targetSchemaRef = mediaType.Schema
-				} else {
-					// Fallback to first available content type
-					for _, mediaType := range reqBody.Content {
-						targetSchemaRef = mediaType.Schema
-						break
-					}
-				}
-
-				if targetSchemaRef != nil && targetSchemaRef.Value != nil {
-					visited := make(map[string]bool)
-					if norm, err := normalizeSchema(targetSchemaRef, visited, 0); err == nil {
-						reqSchema = norm
-					}
-					reqValidator = newKinSchemaValidator(targetSchemaRef.Value, isRequired)
-				} else if isRequired {
-					reqValidator = newKinSchemaValidator(nil, true)
-				}
+			// A server base path can also push a route into the reserved
+			// namespace (e.g. basePath "/__mockctl" + path "/users").
+			if IsReservedAdminPath(fullPath) {
+				return nil, fmt.Errorf("route %q uses the reserved Mock:ctl admin namespace (%s) and cannot be mocked", fullPath, ReservedAdminNamespace)
 			}
+
+			reqSchema, reqValidator, enumMappings := extractOperationRequestBody(operation.RequestBody)
+			reqFileProps := ExtractRequiredFileProps(operation.RequestBody)
+			optFileProps := ExtractOptionalBinaryFileProps(operation.RequestBody)
+			reqContentTypes := ExtractRequestContentTypes(operation.RequestBody)
+			partContentTypes := ExtractMultipartEncodingContentTypes(operation.RequestBody)
+			callbacks := ExtractCallbacksFromExtensions(operation.Extensions)
+			callbackSpecs := ExtractCallbackSpecs(operation.Extensions, doc)
+			opSecurity := extractOperationSecurity(operation, doc)
+
+			// Path-item parameters are shared by every operation on the path;
+			// operation-level parameters override them on name/in collisions.
+			allParams := make([]*openapi3.ParameterRef, 0, len(pathItem.Parameters)+len(operation.Parameters))
+			allParams = append(allParams, pathItem.Parameters...)
+			allParams = append(allParams, operation.Parameters...)
+
+			// Extract Query Parameter Aliases, Cookies, Types, and Defaults
+			ep := ExtractOperationParameters(allParams)
+			depOp, sunsetH := operation.Deprecated, ExtractSunsetHeader(operation.Extensions)
+			mockDelay, mockStatus, mockExample := ExtractOperationVendorExtensions(operation)
+			extraExt := ExtractOperationExtraExtensions(operation)
 
 			// If no responses are defined, register a default route
 			if len(operation.Responses) == 0 {
-				routes = append(routes, RouteDef{
-					Method:            method,
-					Path:              fullPath,
-					Status:            200,
-					ContentType:       "application/json",
-					SchemaRef:         nil,
-					RequestBodySchema: reqSchema,
-					RequestValidator:  reqValidator,
-				})
+				routes = append(routes, BuildRouteDef(RouteParams{
+					Method:              method,
+					Path:                fullPath,
+					Status:              200,
+					ContentType:         "application/json",
+					OperationID:         operation.OperationID,
+					Summary:             operation.Summary,
+					Tags:                operation.Tags,
+					Callbacks:           callbacks,
+					CallbackSpecs:       callbackSpecs,
+					RequestContentTypes: reqContentTypes,
+					ReqSchema:           reqSchema,
+					Validator:           reqValidator,
+					Security:            opSecurity,
+					SecuritySchemes:     secSchemes,
+					Extracted:           ep,
+					ReqFiles:            reqFileProps,
+					OptFiles:            optFileProps,
+					PartContentTypes:    partContentTypes,
+					DepOp:               depOp,
+					SunsetH:             sunsetH,
+					MockDelay:           mockDelay,
+					MockStatus:          mockStatus,
+					MockExample:         mockExample,
+					EnumMappings:        enumMappings,
+					Extra:               extraExt,
+				}))
 				continue
 			}
 
@@ -183,156 +207,98 @@ func (p *OpenAPIParser) extractRoutesFromDoc(doc *openapi3.Swagger, globalBasePa
 			for statusStr, responseRef := range operation.Responses {
 				status, err := strconv.Atoi(statusStr)
 				if err != nil {
-					status = 200 // Default if parsing fails (e.g. "default" response)
+					if strings.EqualFold(strings.TrimSpace(statusStr), "default") {
+						status = 0 // Sentinel for OpenAPI responses.default fallback template (Section 6.12)
+					} else {
+						continue
+					}
 				}
 
 				if responseRef.Value == nil {
 					continue
 				}
 
+				respHeaders := ExtractResponseHeaders(responseRef.Value.Headers)
+
 				// If no content, add a route with nil schema
 				if len(responseRef.Value.Content) == 0 {
-					routes = append(routes, RouteDef{
-						Method:            method,
-						Path:              fullPath,
-						Status:            status,
-						ContentType:       "",
-						SchemaRef:         nil,
-						RequestBodySchema: reqSchema,
-						RequestValidator:  reqValidator,
-					})
+					routes = append(routes, BuildRouteDef(RouteParams{
+						Method:              method,
+						Path:                fullPath,
+						Status:              status,
+						ContentType:         "",
+						Headers:             respHeaders,
+						OperationID:         operation.OperationID,
+						Summary:             operation.Summary,
+						Tags:                operation.Tags,
+						Callbacks:           callbacks,
+						CallbackSpecs:       callbackSpecs,
+						RequestContentTypes: reqContentTypes,
+						ReqSchema:           reqSchema,
+						Validator:           reqValidator,
+						Security:            opSecurity,
+						SecuritySchemes:     secSchemes,
+						Extracted:           ep,
+						ReqFiles:            reqFileProps,
+						OptFiles:            optFileProps,
+						PartContentTypes:    partContentTypes,
+						DepOp:               depOp,
+						SunsetH:             sunsetH,
+						MockDelay:           mockDelay,
+						MockStatus:          mockStatus,
+						MockExample:         mockExample,
+						EnumMappings:        enumMappings,
+						Extra:               extraExt,
+					}))
 					continue
 				}
 
-				// Prioritize application/json
-				var schemaRef *openapi3.SchemaRef
-				var contentType string
-				if mediaType, ok := responseRef.Value.Content["application/json"]; ok {
-					schemaRef = mediaType.Schema
-					contentType = "application/json"
-				} else {
-					// Fallback to the first available if not json
-					for ct, mediaType := range responseRef.Value.Content {
-						schemaRef = mediaType.Schema
-						contentType = ct
-						break
-					}
-				}
-
-				// Normalize schema with cycle detection
+				mm := ExtractMultiMimeContent(responseRef.Value.Content)
 				visited := make(map[string]bool)
-				normalized, err := normalizeSchema(schemaRef, visited, 0)
+				normalized, err := normalizeSchema(mm.PrimarySchemaRef, visited, 0)
 				if err != nil {
 					return nil, fmt.Errorf("failed to normalize schema for %s %s: %w", method, fullPath, err)
 				}
+				if normalized != nil && mm.PrimaryExample != nil && normalized.Example == nil {
+					normalized.Example = mm.PrimaryExample
+				}
 
-				routes = append(routes, RouteDef{
-					Method:            method,
-					Path:              fullPath,
-					Status:            status,
-					ContentType:       contentType,
-					SchemaRef:         normalized,
-					RequestBodySchema: reqSchema,
-					RequestValidator:  reqValidator,
-				})
+				routes = append(routes, BuildRouteDef(RouteParams{
+					Method:              method,
+					Path:                fullPath,
+					Status:              status,
+					ContentType:         mm.PrimaryContentType,
+					Headers:             respHeaders,
+					OperationID:         operation.OperationID,
+					Summary:             operation.Summary,
+					Tags:                operation.Tags,
+					Callbacks:           callbacks,
+					CallbackSpecs:       callbackSpecs,
+					RequestContentTypes: reqContentTypes,
+					SchemaRef:           normalized,
+					ReqSchema:           reqSchema,
+					Validator:           reqValidator,
+					Security:            opSecurity,
+					SecuritySchemes:     secSchemes,
+					Extracted:           ep,
+					ReqFiles:            reqFileProps,
+					OptFiles:            optFileProps,
+					PartContentTypes:    partContentTypes,
+					DepOp:               depOp,
+					SunsetH:             sunsetH,
+					MockDelay:           mockDelay,
+					MockStatus:          mockStatus,
+					MockExample:         mockExample,
+					Examples:            mm.PrimaryExamples,
+					MimeExamples:        mm.MimeExamples,
+					MimeSchemas:         mm.MimeSchemas,
+					Links:               ExtractResponseLinks(responseRef.Value.Links, opIDMap, basePath),
+					EnumMappings:        enumMappings,
+					Extra:               extraExt,
+				}))
 			}
 		}
 	}
 
-	return routes, nil
-}
-
-func extractBasePath(serverURL string) string {
-	// A naive extraction of base path from a server URL.
-	// For a real implementation, we should parse the URL and extract the path component.
-	if strings.HasPrefix(serverURL, "http://") || strings.HasPrefix(serverURL, "https://") {
-		parts := strings.SplitN(serverURL, "/", 4)
-		if len(parts) == 4 {
-			return "/" + parts[3]
-		}
-		return ""
-	}
-	return serverURL
-}
-
-func normalizeSchema(ref *openapi3.SchemaRef, visited map[string]bool, depth int) (*NormalizedSchema, error) {
-	if ref == nil || ref.Value == nil {
-		return nil, nil
-	}
-
-	if depth > 10 {
-		return nil, fmt.Errorf("schema exceeds maximum recursion depth of 10")
-	}
-
-	// Cycle detection for $ref
-	if ref.Ref != "" {
-		if visited[ref.Ref] {
-			return nil, fmt.Errorf("circular reference detected: %s", ref.Ref)
-		}
-		visited[ref.Ref] = true
-		defer func() { visited[ref.Ref] = false }() // unmark when backtracking (optional depending on how we want to track cycles, but usually we just want to prevent infinite loops down a single path)
-	}
-
-	schema := ref.Value
-
-	normalized := &NormalizedSchema{
-		Type:     schema.Type,
-		Format:   schema.Format,
-		Required: schema.Required,
-		Example:  schema.Example,
-		Default:  schema.Default,
-	}
-
-	normalized.Enum = append(normalized.Enum, schema.Enum...)
-
-	if schema.Items != nil {
-		items, err := normalizeSchema(schema.Items, visited, depth+1)
-		if err != nil {
-			return nil, err
-		}
-		normalized.Items = items
-	}
-
-	if len(schema.Properties) > 0 {
-		normalized.Properties = make(map[string]*NormalizedSchema)
-		for k, v := range schema.Properties {
-			prop, err := normalizeSchema(v, visited, depth+1)
-			if err != nil {
-				return nil, err
-			}
-			normalized.Properties[k] = prop
-		}
-	}
-
-	if len(schema.AllOf) > 0 {
-		for _, s := range schema.AllOf {
-			n, err := normalizeSchema(s, visited, depth+1)
-			if err != nil {
-				return nil, err
-			}
-			normalized.AllOf = append(normalized.AllOf, n)
-		}
-	}
-
-	if len(schema.OneOf) > 0 {
-		for _, s := range schema.OneOf {
-			n, err := normalizeSchema(s, visited, depth+1)
-			if err != nil {
-				return nil, err
-			}
-			normalized.OneOf = append(normalized.OneOf, n)
-		}
-	}
-
-	if len(schema.AnyOf) > 0 {
-		for _, s := range schema.AnyOf {
-			n, err := normalizeSchema(s, visited, depth+1)
-			if err != nil {
-				return nil, err
-			}
-			normalized.AnyOf = append(normalized.AnyOf, n)
-		}
-	}
-
-	return normalized, nil
+	return inheritLifecycleMetadata(routes, pathDeletePolicies), nil
 }

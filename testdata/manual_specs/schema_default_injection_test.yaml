@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: Schema Default Injection Test
+  version: 1.0.0
+paths:
+  /api/v1/users:
+    post:
+      summary: Create user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                status:
+                  type: string
+                  default: "active"
+                role:
+                  type: string
+                  default: "member"
+                notifications:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/v1/users/{id}:
+    get:
+      summary: Get user by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User found
+          content:
+            application/json:
+              schema:
+                type: object

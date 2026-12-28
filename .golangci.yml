@@ -1,20 +1,29 @@
+version: "2"
+
 run:
   timeout: 5m
   tests: true
 
+# Approved linters only (PKS-028 §1.3 / EDL-032); adding a linter needs approval.
 linters:
   enable:
-    - errcheck
-    - gosimple
     - govet
-    - ineffassign
     - staticcheck
+    - errcheck
+    - ineffassign
     - unused
+    - revive
+  settings:
+    staticcheck:
+      checks:
+        - all
+        - -QF1001 # style-only "could apply De Morgan's law"
+        - -QF1003 # style-only "could use tagged switch"
+        - -QF1007 # style-only "could merge conditional assignment"
+        - -QF1008 # style-only "could omit embedded field"
+        - -QF1012 # style-only "could use fmt.Fprintf"
+        - -ST*    # stylecheck checks were a separate linter in v1
+formatters:
+  enable:
     - gofmt
     - goimports
-    - misspell
-    - nilerr
-    - noctx
-
-issues:
-  exclude-use-default: false

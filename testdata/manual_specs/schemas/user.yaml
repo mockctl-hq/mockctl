@@ -1,0 +1,14 @@
+type: object
+required:
+  - id
+  - username
+properties:
+  id:
+    type: integer
+    example: 42
+  username:
+    type: string
+    example: "john_doe"
+  email:
+    type: string
+    example: "john@example.com"

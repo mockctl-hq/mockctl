@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Synthetic Response Headers Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8199/api/v1
+paths:
+  /data:
+    get:
+      summary: Get data with synthetic response headers
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-RateLimit-Limit:
+              schema:
+                type: integer
+                minimum: 100
+                maximum: 500
+            X-Cursor-Next:
+              schema:
+                type: string
+                format: uuid
+            X-Release-Stage:
+              schema:
+                type: string
+                enum: [canary, beta, stable]
+            X-Server-Version:
+              schema:
+                type: string
+                default: "v2.5.0"
+          content:
+            application/json:
+              example:
+                status: "success"

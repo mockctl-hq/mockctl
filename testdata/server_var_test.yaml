@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info:
+  title: Server Var Test API
+  version: 1.0.0
+servers:
+  - url: https://{tenant}.api.example.com:{port}/api/{version}
+    variables:
+      tenant:
+        default: demo
+        enum: [demo, staging, sandbox]
+      port:
+        default: "443"
+      version:
+        default: v1
+paths:
+  /users:
+    get:
+      summary: List Users
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string

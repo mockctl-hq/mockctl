@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: Property Default Precedence Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8196/api/v1
+paths:
+  /profile:
+    get:
+      summary: Get default user profile
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [role, tier, points, active, bio]
+                properties:
+                  role:
+                    type: string
+                    default: "member"
+                  tier:
+                    type: string
+                    enum: ["bronze", "silver", "gold"]
+                  points:
+                    type: integer
+                    default: 100
+                  active:
+                    type: boolean
+                    default: true
+                  bio:
+                    type: string

@@ -7,14 +7,17 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/mockctl-hq/mockctl/internal/app"
 )
 
 func main() {
 	// PKS-030 Section 4.4: Global Panic Handler & Crash Dumps
 	defer func() {
 		if r := recover(); r != nil {
+			restoreActiveTTY()
 			handlePanic(r)
-			os.Exit(1)
+			os.Exit(app.ExitGeneralError)
 		}
 	}()
 
@@ -24,8 +27,7 @@ func main() {
 
 	// Execute root command
 	if err := ExecuteContext(ctx); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(app.ResolveExitCode(err))
 	}
 }
 

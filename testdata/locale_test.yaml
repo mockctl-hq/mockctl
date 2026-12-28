@@ -1,0 +1,24 @@
+openapi: 3.0.3
+info:
+  title: Locale Dynamic Mocking API
+  version: 1.0.0
+paths:
+  /profile:
+    get:
+      summary: Get localized user profile
+      responses:
+        "200":
+          description: Localized profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  city:
+                    type: string
+                  country:
+                    type: string
+                  phone:
+                    type: string

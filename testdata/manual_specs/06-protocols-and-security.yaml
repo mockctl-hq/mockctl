@@ -1,0 +1,508 @@
+openapi: 3.0.3
+info:
+  title: HTTP Protocols, Security Schemes & Caching API
+  version: 1.0.0
+  description: Specification for testing Bearer Auth, API Key, Basic Auth, XML responses, CORS, and RFC 9110 preconditions.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - BearerAuth: []
+paths:
+  /secure/profile:
+    get:
+      summary: Protected endpoint requiring Bearer Token
+      operationId: getSecureProfile
+      tags: [Auth]
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId:
+                    type: string
+                    example: "usr-admin-01"
+                  tier:
+                    type: string
+                    example: "enterprise"
+        "401":
+          description: Missing or invalid credentials
+  /secure/compound:
+    get:
+      summary: Protected endpoint requiring (ApiKeyAuth AND BearerAuth) OR (BasicAuth)
+      operationId: getSecureCompound
+      security:
+        - ApiKeyAuth: []
+          BearerAuth: []
+        - BasicAuth: []
+      responses:
+        "200":
+          description: Access granted
+          content:
+            application/json:
+              schema:
+                type: object
+              examples:
+                default:
+                  value:
+                    status: "AUTHENTICATED"
+        "401":
+          description: Missing or invalid compound credentials
+  /secure/metrics:
+    get:
+      summary: Protected endpoint requiring API Key in header
+      operationId: getSecureMetrics
+      tags: [Auth]
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Metrics payload
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  activeSessions:
+                    type: integer
+                    example: 142
+        "401":
+          description: Missing X-API-Key header
+  /public/ping:
+    get:
+      summary: Public endpoint with security override
+      operationId: publicPing
+      security: []
+      parameters:
+        - name: legacy_filter
+          in: query
+          deprecated: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public health status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "pong"
+  /public/avatar:
+    get:
+      summary: User avatar image
+      operationId: getPublicAvatar
+      security: []
+      responses:
+        "200":
+          description: Avatar PNG image
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+              example: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  /content/report:
+    get:
+      summary: Endpoint supporting both JSON and XML content negotiation
+      operationId: getReport
+      security: []
+      responses:
+        "200":
+          description: Report in requested format
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reportId:
+                    type: integer
+                    example: 901
+                  summary:
+                    type: string
+                    example: "Quarterly Performance Audit"
+            application/xml:
+              schema:
+                type: object
+                xml:
+                  name: report
+                properties:
+                  reportId:
+                    type: integer
+                    example: 901
+                  summary:
+                    type: string
+                    example: "Quarterly Performance Audit"
+        "406":
+          description: Not acceptable media type
+  /cached/resource:
+    get:
+      summary: Endpoint with ETag caching and conditional revalidation
+      operationId: getCachedResource
+      security: []
+      responses:
+        "200":
+          description: Cached entity
+          headers:
+            ETag:
+              schema:
+                type: string
+                example: "\"v1.0.0-etag-hash\""
+            Last-Modified:
+              schema:
+                type: string
+                example: "Wed, 21 Oct 2026 07:28:00 GMT"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                    example: "1.0.0"
+        "304":
+          description: Not modified
+  /secure/session:
+    get:
+      summary: Endpoint requiring session cookie
+      operationId: getSessionData
+      security: []
+      parameters:
+        - name: sessionId
+          in: cookie
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authenticated:
+                    type: boolean
+                    example: true
+        "400":
+          description: Missing cookie
+  /secure/cookie-auth:
+    get:
+      summary: Endpoint secured via CookieAuth
+      operationId: getCookieAuthProfile
+      security:
+        - CookieAuth: []
+      responses:
+        "200":
+          description: Session valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authenticated:
+                    type: boolean
+                    example: true
+                  user:
+                    type: string
+                    example: "cookie_user"
+        "401":
+          description: Missing required authentication cookie
+  /enveloped/users:
+    get:
+      summary: Enveloped collection response
+      operationId: getEnvelopedUsers
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Enveloped users list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          example: "usr-1"
+                        name:
+                          type: string
+                          example: "Alice"
+                  total:
+                    type: integer
+                    example: 1
+                  page:
+                    type: integer
+                    example: 1
+                  limit:
+                    type: integer
+                    example: 10
+  /problems/validation:
+    get:
+      summary: RFC 7807 Problem Details endpoint
+      operationId: getProblemDetails
+      security: []
+      responses:
+        "422":
+          description: Validation error problem details
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: "https://mockctl.dev/errors/validation-error"
+                  title:
+                    type: string
+                    example: "Unprocessable Entity"
+                  status:
+                    type: integer
+                    example: 422
+                  detail:
+                    type: string
+                    example: "Field 'email' failed format validation"
+                  instance:
+                    type: string
+                    example: "/api/v1/users"
+            application/problem+xml:
+              schema:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    example: "https://mockctl.dev/errors/validation-error"
+                  title:
+                    type: string
+                    example: "Unprocessable Entity"
+                  status:
+                    type: integer
+                    example: 422
+                  detail:
+                    type: string
+                    example: "Field 'email' failed format validation"
+                  instance:
+                    type: string
+                    example: "/api/v1/users"
+  /upload/avatar:
+    post:
+      summary: Upload user avatar file
+      operationId: uploadAvatar
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                description:
+                  type: string
+                fileId:
+                  type: string
+                  readOnly: true
+      responses:
+        "201":
+          description: Avatar uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fileId:
+                    type: string
+                    example: "file-9988"
+                  status:
+                    type: string
+                    example: "UPLOADED"
+  /invoice:
+    get:
+      summary: Download invoice text
+      responses:
+        "200":
+          description: Invoice plain text
+          content:
+            text/plain:
+              examples:
+                sampleInvoice:
+                  externalValue: "testdata/invoice.txt"
+  /search/filter:
+    get:
+      summary: Search with allowReserved query
+      parameters:
+        - name: query
+          in: query
+          required: false
+          allowReserved: true
+          schema:
+            type: string
+        - name: standard
+          in: query
+          required: false
+          allowReserved: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          style: form
+          explode: false
+          schema:
+            type: object
+            properties:
+              status:
+                type: string
+              priority:
+                type: string
+      responses:
+        "200":
+          description: Search result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "OK"
+  /users/by-ids/{ids}:
+    get:
+      summary: Get users by multiple simple comma-separated IDs
+      parameters:
+        - name: ids
+          in: path
+          required: true
+          style: simple
+          schema:
+            type: array
+            items:
+              type: integer
+      responses:
+        "200":
+          description: Users retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ["user-1", "user-2"]
+  /users/by-filter/{filter}:
+    get:
+      summary: Get users by simple object filter
+      parameters:
+        - name: filter
+          in: path
+          required: true
+          style: simple
+          explode: false
+          schema:
+            type: object
+            properties:
+              role:
+                type: string
+              dept:
+                type: string
+      responses:
+        "200":
+          description: Filtered users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched:
+                    type: boolean
+                    example: true
+  /oauth/token:
+    post:
+      summary: OAuth2 Token Exchange
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - grant_type
+                - client_id
+              properties:
+                grant_type:
+                  type: string
+                  enum: [authorization_code, refresh_token, client_credentials]
+                client_id:
+                  type: string
+                code:
+                  type: string
+                redirect_uri:
+                  type: string
+                  format: uri
+      responses:
+        "200":
+          description: Access token granted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    example: "mock-access-token-xyz"
+                  token_type:
+                    type: string
+                    example: "Bearer"
+                  expires_in:
+                    type: integer
+                    example: 3600
+  /events/live:
+    get:
+      summary: Real-time event stream
+      operationId: streamLiveEvents
+      security: []
+      responses:
+        "200":
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    BasicAuth:
+      type: http
+      scheme: basic
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: session_token

@@ -1,0 +1,8 @@
+type: object
+properties:
+  id:
+    type: string
+    example: "usr_123"
+  username:
+    type: string
+    example: "alice"

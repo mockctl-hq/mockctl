@@ -1,0 +1,138 @@
+openapi: 3.0.3
+info:
+  title: Dynamic Template Macros & Request Echoing API
+  version: 1.0.0
+  description: Specification for testing response templating, UUID, timestamps, math, time arithmetic, and request interpolation.
+servers:
+  - url: http://localhost:8080/api/v1
+paths:
+  /legacy/tickets:
+    get:
+      summary: Deprecated legacy tickets endpoint
+      operationId: listLegacyTickets
+      deprecated: true
+      x-sunset: "2026-12-31T23:59:59Z"
+      responses:
+        "200":
+          description: Legacy tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /tickets:
+    post:
+      summary: Create ticket with dynamic template macros
+      operationId: createTicket
+      parameters:
+        - name: ref
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: callback
+          in: query
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, author]
+              properties:
+                title:
+                  type: string
+                  example: "Critical Database Migration Issue"
+                author:
+                  type: string
+                  example: "DevOps Engineer"
+      responses:
+        "201":
+          description: Dynamic ticket created
+          headers:
+            X-Echo-Tenant:
+              schema:
+                type: string
+                example: "{{$request.header.X-Tenant-ID}}"
+            X-Correlation-ID:
+              schema:
+                type: string
+                format: uuid
+            X-RateLimit-Remaining:
+              schema:
+                type: integer
+                minimum: 10
+                maximum: 100
+          content:
+            application/json:
+              schema:
+                type: object
+              examples:
+                templatedTicket:
+                  summary: Dynamic Ticket Payload
+                  value:
+                    id: "{{$uuid}}"
+                    uuidV7: "{{$uuid.v7}}"
+                    uuidShort: "{{$uuid.short}}"
+                    uuidNil: "{{$uuid.nil}}"
+                    fakeEmail: "{{$faker.internet.email}}"
+                    fakeName: "{{$faker.name.fullName}}"
+                    fakeCompany: "{{$faker.company.name}}"
+                    fakeCity: "{{$faker.address.city}}"
+                    sanitizedPhone: "{{$regex.replace \"[^0-9]\" \"\" $request.body.phone}}"
+                    isSkuValid: "{{$regex.match \"^[A-Z]{3}-[0-9]{4}$\" $request.body.sku}}"
+                    ticketTag: "{{$regex.find \"([a-zA-Z]+)-[0-9]+\" 1 $request.body.sku}}"
+                    correlationId: "{{$request.header.X-Correlation-ID}}"
+                    tenantCode: "{{$request.header.X-Tenant-ID}}"
+                    slug: "{{$string.slugify $request.body.title}}"
+                    truncatedTitle: "{{$string.truncate 10 \"...\" $request.body.title}}"
+                    kebabAuthor: "{{$string.kebab $request.body.author}}"
+                    snakeAuthor: "{{$string.snake $request.body.author}}"
+                    titleAuthor: "{{$string.title $request.body.author}}"
+                    ticketNumber: "{{$math.randomInt 1000 9990}}"
+                    randomPrice: "{{$math.randomFloat 10.5 99.9 2}}"
+                    assignedTo: "{{$request.body.author}}"
+                    referralSource: "{{$request.query.ref}}"
+                    createdAt: "{{$isoTimestamp}}"
+                    expiresAt: "{{$time.add \"+72h\"}}"
+                    formattedDate: "{{$time.format \"2006-01-02\"}}"
+                    epochSeconds: "{{$time.unix}}"
+                    epochMillis: "{{$time.unixMilli}}"
+                    dueAt: "{{$now + 7d}}"
+                    lastSeen: "{{$now - 1h}}"
+                    sessionExp: "{{$timestamp.now + 2h}}"
+                    totalScore: "{{$math.add 50 25}}"
+                    discountedPrice: "{{$math.sub 100 15}}"
+                    taxAmount: "{{$math.round ($math.mul 80 0.18) 2}}"
+                    taxPct: "{{$math.pct $request.body.subtotal 18}}"
+                    shardSlot: "{{$math.mod $request.body.nodeShard 4}}"
+                    varianceDelta: "{{$math.abs $request.body.variance}}"
+                    calcTotal: "{{$calc 100 + 50}}"
+                    seqNumber: "{{$seq}}"
+                    invoiceCode: "INV-{{$seq \"invoice\" 1000 1}}"
+                    conditionalRole: "{{$if (eq $request.query.role \"admin\") \"SUPERUSER\" \"STANDARD\"}}"
+                    tierBadge: "{{$if (contains $request.body.author \"DevOps\") \"GOLD\" \"SILVER\"}}"
+                    redirectUrl: "/callback?target={{$url.encode $request.query.callback}}"
+                    decodedUrl: "{{$url.decode $request.query.encoded}}"
+                    queryParam: "{{$url.param \"token\" $request.query.token}}"
+                    payloadSha256: "{{$hash.sha256 $request.body.title}}"
+                    payloadMd5: "{{$hash.md5 $request.body.title}}"
+                    payloadHmac: "{{$hash.hmac_sha256 $request.body.title \"mockctl-secret\"}}"
+                    payloadBase64: "{{$base64.encode $request.body.author}}"
+                    repeatedItems: "[{{#repeat 3}}{\"itemIndex\": {{@index}}, \"itemCount\": {{@count}}}{{/repeat}}]"
+                    batchResults: "[{{#each $request.body.tags}}{\"tag\": \"{{this}}\", \"idx\": {{@index}}}{{/each}}]"
+                    joinedTags: "{{$array.join \", \" $request.body.tags}}"
+                    hasUrgent: "{{$array.contains \"urgent\" $request.body.tags}}"
+                    reversedTags: "{{$array.reverse $request.body.tags}}"
+                    tagCount: "{{$array.length $request.body.tags}}"
+                    isVipDiscount: "{{$bool.and (gte $request.body.amount 100) (eq $request.body.vip true)}}"
+                    isEligible: "{{$bool.or (eq $request.body.role \"admin\") (eq $request.body.role \"support\")}}"
+                    isNotBlocked: "{{$bool.not $request.body.blocked}}"
+                    metaKeys: "{{$object.keys $request.body.meta}}"
+                    hasPriority: "{{$object.hasKey \"priority\" $request.body.meta}}"
+                    mergedConfig: "{{$object.merge $request.body.defaults $request.body.overrides}}"
+                    status: "OPEN"

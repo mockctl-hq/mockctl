@@ -8,6 +8,7 @@ import (
 )
 
 func TestProjectManager_CreateAndListAndGetAndDelete(t *testing.T) {
+	t.Parallel()
 	mockStore := NewMockSystemStore()
 	gateway := runtime.NewProjectGateway()
 
