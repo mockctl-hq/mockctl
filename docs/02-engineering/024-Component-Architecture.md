@@ -4,7 +4,7 @@
 >
 > **Document ID:** PKS-024
 >
-> **Version:** 1.0
+> **Version:** 1.1
 >
 > **Status:** Approved
 >
@@ -14,7 +14,7 @@
 >
 > **Created:** 2026-08-15
 >
-> **Last Updated:** 2026-08-15
+> **Last Updated:** 2026-12-27
 >
 > **Category:** Engineering
 >
@@ -235,7 +235,7 @@ Every core component interface defined in this architecture must be designed to 
 Mock:ctl enforces the following testing rules:
 1. No unit test may touch the physical disk (use injected `StorageComponent` mocks).
 2. No unit test may open a real network port (use Go's `httptest` package).
-3. Auto-generated mock implementations (e.g., via `moq` or `gomock`) must be generated for all critical interfaces (like `ValueProvider`, `StateStore`) to allow other components to be tested in total isolation.
+3. Manual fakes are the default test-double strategy (PKS-029 §3.1, EDL-029): interfaces consumed by components under test SHOULD have hand-written fake implementations with real simplified behavior (e.g. a map-backed `StateStore` fake). Auto-generated mocks (`moq`/`gomock`) MAY be generated case-by-case only when (i) the test must verify interactions (call occurrence, order, arguments, count) that behavior-through-a-fake cannot express adequately, or (ii) the interface is large/complex enough that a hand-written fake would duplicate production logic or become a maintenance burden. When a generated mock is used, the applicable criterion MUST be recorded (test-file comment or change justification). Blanket generation for all critical interfaces is not required. (EDL-059)
 
 ---
 
@@ -306,6 +306,7 @@ By strictly adhering to dependency injection and prohibiting global state, this 
 | Version | Date | Description |
 |----------|------------|----------------------------------------------|
 | 1.0 | 2026-08-15 | Initial approved release |
+| 1.1 | 2026-12-27 | IMP-009 Step-2.5 solidification: §Testing & Mocking Contracts rule 3 rewritten — manual fakes by default, generated mocks case-by-case under criteria (i)/(ii) (EDL-059) |
 
 ---
 
@@ -328,7 +329,7 @@ By strictly adhering to dependency injection and prohibiting global state, this 
 
 **Document Status:** ✅ Approved
 
-**Version:** 1.0
+**Version:** 1.1
 
 **Review Status:** Completed
 
