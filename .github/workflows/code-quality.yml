@@ -20,7 +20,10 @@ jobs:
           cache: true
           
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        # v7 installs golangci-lint v2 (built with a current Go toolchain);
+        # v6 installs v1.64.8 built with Go 1.24, which refuses projects
+        # targeting Go 1.26 (go.mod). Config is v2 format (.golangci.yml).
+        uses: golangci/golangci-lint-action@v7
         with:
           version: latest
           args: --timeout=5m
